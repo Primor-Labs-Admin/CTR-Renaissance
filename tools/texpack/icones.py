@@ -2,7 +2,7 @@
 # CTR Renaissance - pacote de ícones HD (HUD, letras, armas, menus) e retratos dos pilotos.
 # Uso: icones.py <pasta REN_ICONDUMP> <pasta com retratos renderizados> <assets_hd/icones>
 # Ícones: os desenhos da cópia do jogador, ampliados 4x com contorno refeito (alfa 0 / 128 semitransparente / 255).
-# Retratos: modelos HD do produtor (tools/retratos.py) numa moldura; pilotos sem modelo HD usam o desenho original ampliado.
+# Retratos: modelos HD do projeto (tools/retratos.py) numa moldura; pilotos sem modelo HD usam o desenho original ampliado.
 import sys, os, re, glob, subprocess, tempfile, shutil
 import numpy as np, cv2
 dump, rend, out = sys.argv[1:4]
@@ -103,6 +103,8 @@ for h, a in items:
     if name in heads:
         im = heads[name]
         nr += 1
+    elif a is None:  # portrait not rendered here: the game package already brings it
+        continue
     elif is_lettering(a):
         im = lettering(a)
         nl += 1

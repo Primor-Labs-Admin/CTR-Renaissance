@@ -1,9 +1,10 @@
 #!/bin/bash
 # Pacote público: builds/CTR-Renaissance-<versão>-linux e o .tar.gz. Uso: empacotar_publico.sh [versão]
-# Leva só o que o projeto criou. Ficam de fora a imagem do disco e tudo o que é tirado ou ampliado dela:
-# assets_hd/texturas, ícones do jogo, cenários lvl00-02 e lvl04-16 e as prévias dessas pistas.
+# Leva só o que o projeto criou, mais a pasta "preparo", que faz no computador do jogador, com o disco dele, o que
+# depende das imagens do jogo: texturas, ícones, cenários lvl00-02 e lvl04-16 e as prévias das pistas.
+# PYPORTATIL = pasta do python-build-standalone já com numpy, opencv-python-headless, scipy e pillow.
 set -euo pipefail
-R="$(cd "$(dirname "$0")/.." && pwd)"; V="${1:-0.0.1}"; N="CTR-Renaissance-$V-linux"; O="$R/builds/$N"; H="$R/assets_hd"
+R="$(cd "$(dirname "$0")/.." && pwd)"; V="${1:-0.0.2}"; N="CTR-Renaissance-$V-linux"; O="$R/builds/$N"; H="$R/assets_hd"
 E="$R/source/build-publico/ctr_native"; [ -x "$E" ] || { echo "rode antes tools/compilar_publico.sh"; exit 1; }
 [ ! -e "$O" ] || { echo "já existe: $O (apague ou renomeie antes)"; exit 1; }
 mkdir -p "$O/assets" "$O/assets_hd/cenarios/lvl03/tiles" "$O/assets_hd/icones" "$O/assets_hd/videos"
@@ -20,6 +21,8 @@ cp "$E" "$O/"; strip --strip-debug "$O/ctr_native"
 cp "$R"/tools/launcher/{Jogar-CTR-Renaissance.sh,CTR-Renaissance.desktop} "$O/"; cp -r "$R/tools/launcher/som32" "$O/"
 cp "$R/tools/launcher/LEIA-ME-publico.txt" "$O/LEIA-ME.txt"; cp "$R/source/LICENSE" "$R/source/THIRD_PARTY_NOTICES.md" "$O/"
 cp "$R/assets_src/font/OFL.txt" "$O/OFL-LilitaOne.txt"; cp "$R/assets_src/font_bangers/OFL.txt" "$O/OFL-Bangers.txt"
+"$R/tools/preparo/montar.sh" "$O/preparo" "${PYPORTATIL:-$R/local_data/pyportatil/python}"
 echo 'Copie para esta pasta a imagem do SEU disco de Crash Team Racing (NTSC-U, SCUS-94426), com o nome ctr-u.bin.' > "$O/assets/COLOQUE-AQUI-ctr-u.bin.txt"
 ( cd "$O" && find . -type f ! -name MANIFESTO.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFESTO.sha256 )
+[ -n "${SO_PASTA:-}" ] && exit 0   # para testar antes de compactar
 cd "$R/builds"; tar --owner=0 --group=0 --numeric-owner -cf - "$N" | gzip -1 > "$N.tar.gz"; sha256sum "$N.tar.gz" | tee "$N.tar.gz.sha256"; ls -la "$N.tar.gz"

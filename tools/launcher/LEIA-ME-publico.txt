@@ -1,4 +1,4 @@
-CRASH TEAM RACER RENAISSANCE 0.0.1 (alpha) - Linux
+CRASH TEAM RACER RENAISSANCE 0.0.2 (alpha) - Linux
 Camada gráfica HD, feita por fãs, para o CTR Native
 https://github.com/Primor-Labs-Admin/CTR-Renaissance
 ================================================================
@@ -10,10 +10,18 @@ COMO JOGAR
 2. Dê dois cliques em "Jogar-CTR-Renaissance.sh". Se o sistema perguntar,
    escolha "Executar". Pelo terminal:  ./Jogar-CTR-Renaissance.sh
 
+3. Na primeira vez, clique em "Preparar". O jogo faz ali mesmo, a partir do seu
+   disco, o cenário HD das pistas, as texturas, os ícones e as prévias.
+   Precisa de 3 GB livres e leva cerca de 30 minutos (mais em computador modesto).
+   Se fechar no meio, continua de onde parou. Só acontece uma vez.
+
 O QUE ESTÁ EM HD
-- Abertura, título, menus, seleção de personagens, 8 pilotos com 8 karts e a
-  pista Crash Cove.
-- As outras pistas usam o cenário do seu próprio disco, com pilotos e karts HD.
+- Já no pacote: abertura, título, menus, seleção de personagens, 8 pilotos com
+  8 karts e a pista Crash Cove reconstruída.
+- Feito pelo "Preparar": cenário das outras 16 pistas do modo Arcade, texturas,
+  ícones, armas e prévias em vídeo da seleção de pistas e arenas.
+- Sem HD próprio ainda: cenário de Turbo Track, das arenas e da Aventura,
+  chefes e pilotos secretos (as texturas deles também são ampliadas).
 
 CONTROLES
 - TAB: troca entre o visual original e o HD a qualquer momento.
@@ -25,12 +33,15 @@ PROBLEMAS
 - Tela preta ou "arquivo não encontrado": confira o passo 1.
 - Sem som: mantenha a pasta "som32" ao lado do jogo, ou instale o libpulse de
   32 bits do seu sistema.
+- Refazer o preparo: ./preparo/preparar.sh --refazer   (sem janela: --texto)
 - Placa fraca: em "renaissance.ini", use texturas_2k = 1 e ssaa = 1.
 
 LICENÇAS
 - Programa: GPLv3 (arquivo LICENSE). Código-fonte desta versão: etiqueta
-  v0.0.1 na página do projeto. Avisos de terceiros: THIRD_PARTY_NOTICES.md.
+  v0.0.2 na página do projeto. Avisos de terceiros: THIRD_PARTY_NOTICES.md.
 - som32: bibliotecas do Ubuntu, licenças em som32/licencas.
+- preparo: Python, NumPy, SciPy, OpenCV, Pillow, Real-ESRGAN e ncnn; licenças em
+  preparo/licencas e em preparo/python/lib/python3.12.
 - Modelos e imagens em assets_hd não estão sob a GPL.
 
 Produção e direção criativa: Capivara Elétrica.

@@ -1,5 +1,9 @@
 # Problemas conhecidos
 
+## Preparo da primeira vez (0.0.2)
+- Turbo Track, arenas de batalha, mundo da Aventura, chefes e pilotos secretos não têm cenário ou modelo HD próprio.
+- Sem placa com Vulkan, as texturas são ampliadas por um filtro comum, com menos detalhe.
+
 ## Cenário HD, 17 pistas (R05.20)
 - **Correção de registro**: o relatório da R05.17 dizia que não havia sobras da pista antiga em Crash Cove e que os riscos
   escuros eram marcas de pneu do jogo. Estava errado: parte dos riscos era a estrada original vazando nos pedaços que o
@@ -7,7 +11,7 @@
 - Blocos animados, translúcidos e a água continuam em baixa resolução ao lado da pista HD.
 - Arenas de batalha e o mundo da Aventura não têm cenário HD (seguem com o visual R05.10 e texturas ampliadas).
 - Texturas ampliadas são interpretação do ampliador: detalhes miúdos (letras de placas) podem sair diferentes.
-- As prévias das pistas no menu ainda são as originais.
+- As prévias das pistas no menu são gravadas do próprio jogo HD durante o preparo; antes dele, aparecem as originais.
 - As silhuetas do Crash e da taça na abertura foram arredondadas, mas os espetos do cabelo e as orelhas continuam em bico.
 
 Atualizado em 2026-12-23. Detalhes por modelo nos relatórios `reports/R0*_<id>_*.md` e `reports/R04_karts_preparacao.md`.
@@ -61,5 +65,4 @@ Atualizado em 2026-12-23. Detalhes por modelo nos relatórios `reports/R0*_<id>_
 ## 23/12 (R05.04)
 - Chão de terra de perto ainda borrado: a textura original é pequena e a ampliação 4x não basta.
 - Faróis dos karts continuam fortes (sprites brancos do jogo + brilho).
-- O pacote de texturas cobre só o que apareceu na volta gravada; outras pistas precisam de extração própria.
-- `/tmp` (16 GB em RAM) quase cheio por pastas de outros trabalhos; testes de equivalência agora usam `local_data/`.
+- O preparo percorre todas as pistas, mas texturas que só aparecem em situações raras podem continuar em baixa resolução.

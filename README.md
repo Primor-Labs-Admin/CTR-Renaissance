@@ -4,21 +4,24 @@
 
 Projeto de fã que refaz em alta definição o visual de *Crash Team Racing* (PlayStation, 1999), no PC, sem mexer no traçado, na física nem no ritmo da corrida. Uma tecla troca entre o visual original e o HD no meio da corrida.
 
-**[Baixar a versão 0.0.1 (alpha, Linux)](https://github.com/Primor-Labs-Admin/CTR-Renaissance/releases/tag/v0.0.1)**. É preciso ter a imagem do seu próprio disco do jogo.
+**[Baixar a versão 0.0.2 (alpha, Linux)](https://github.com/Primor-Labs-Admin/CTR-Renaissance/releases/tag/v0.0.2)**. É preciso ter a imagem do seu próprio disco do jogo.
 
 ![Mesma corrida: original à esquerda, HD à direita](docs/imagens/corrida.jpg)
 ![Seleção de personagens: original e HD](docs/imagens/pilotos.jpg)
 
-## O que há na 0.0.1
+## O que há na 0.0.2
 
 | Parte | Estado |
 |---|---|
 | Abertura, tela de título e menus | Refeitos em HD |
-| Pilotos | 8 em HD: Crash, Cortex, Tiny, Coco, N. Gin, Dingodile, Polar e Pura |
-| Karts | 8 em HD, um por piloto |
+| Pilotos e karts | 8 pilotos em HD (Crash, Cortex, Tiny, Coco, N. Gin, Dingodile, Polar e Pura), cada um com seu kart |
 | Crash Cove | Reconstruída em 3D, com materiais, luz e céu próprios |
-| Outras pistas | Cenário original do seu disco, com pilotos e karts em HD |
-| Chefes, pilotos secretos, arenas e Aventura | Cenário e modelos originais |
+| As outras 16 pistas do Arcade | Cenário HD: relevo, materiais, grama 3D e texturas ampliadas * |
+| Texturas, ícones e armas | Redesenhados e ampliados * |
+| Prévias da seleção de pistas e arenas | Vídeos em HD * |
+| Turbo Track, arenas, Aventura, chefes e pilotos secretos | Cenário e modelos originais, com texturas ampliadas |
+
+\* Estas partes são feitas **no seu computador, a partir do seu disco**, na primeira vez que o jogo abre. Elas nascem das imagens originais do jogo, que não podemos distribuir. É só clicar em "Preparar" e esperar.
 
 É uma versão alpha. Os defeitos que já conhecemos estão em [docs/PROBLEMAS_CONHECIDOS.md](docs/PROBLEMAS_CONHECIDOS.md).
 
@@ -61,7 +64,8 @@ O jogo **não vem** neste repositório nem no download. Você precisa da imagem 
 
 - Linux de 64 bits com glibc 2.38 ou mais nova, como Ubuntu 24.04. Testado no Ubuntu; nas outras distribuições, a lista abaixo é a esperada, mas não foi testada.
 - Placa de vídeo com OpenGL 3.3 e cerca de 2 GB de memória de vídeo.
-- 720 MB em disco, mais a imagem do jogo.
+- 3 GB livres em disco durante o preparo (a pasta do jogo fica com cerca de 2,4 GB depois), mais a imagem do jogo.
+- Para o preparo ficar rápido e com a melhor qualidade, driver Vulkan. Sem ele, o jogo usa um filtro mais simples.
 
 O jogo é de 32 bits e precisa das bibliotecas de vídeo correspondentes.
 
@@ -84,11 +88,11 @@ Placas NVIDIA com driver proprietário precisam também da versão de 32 bits do
 
 **2. Baixe e extraia**
 
-Pegue `CTR-Renaissance-0.0.1-linux.tar.gz` na [página da versão](https://github.com/Primor-Labs-Admin/CTR-Renaissance/releases/tag/v0.0.1):
+Pegue `CTR-Renaissance-0.0.2-linux.tar.gz` na [página da versão](https://github.com/Primor-Labs-Admin/CTR-Renaissance/releases/tag/v0.0.2):
 
 ```bash
-tar xf CTR-Renaissance-0.0.1-linux.tar.gz
-cd CTR-Renaissance-0.0.1-linux
+tar xf CTR-Renaissance-0.0.2-linux.tar.gz
+cd CTR-Renaissance-0.0.2-linux
 ```
 
 **3. Coloque a imagem do disco** em `assets/ctr-u.bin`.
@@ -98,6 +102,10 @@ cd CTR-Renaissance-0.0.1-linux
 ```bash
 ./Jogar-CTR-Renaissance.sh
 ```
+
+**5. Clique em "Preparar"** na primeira vez. O jogo monta o cenário HD das pistas, as texturas, os ícones e as prévias. Levou cerca de 30 minutos no nosso teste (Intel Arc B570) e pode passar de uma hora em computadores modestos. Se você fechar no meio, ele continua de onde parou. Também dá para jogar antes e preparar depois.
+
+Para refazer: `./preparo/preparar.sh --refazer`. Sem janela: `./preparo/preparar.sh --texto`.
 
 Não há versão para Windows. A base CTR Native funciona nele, mas a camada HD ainda não foi compilada nem testada lá.
 
@@ -121,7 +129,7 @@ cd source
 ./build.sh                    # gera source/build/ctr_native
 ```
 
-O código traz só o programa. Os arquivos HD (`assets_hd`) estão no pacote da versão: copie essa pasta para o lado do executável. O executável do pacote sai de `tools/compilar_publico.sh`.
+O código traz só o programa. Os arquivos HD estão no pacote da versão: copie as pastas `assets_hd` e `preparo` para o lado do executável. O executável do pacote sai de `tools/compilar_publico.sh`, e o pacote, de `tools/empacotar_publico.sh`.
 
 ## O que há no repositório
 
@@ -134,11 +142,11 @@ O código traz só o programa. Os arquivos HD (`assets_hd`) estão no pacote da 
 | `tests/` | Roteiros das corridas de teste |
 | `docs/`, `reports/` | Arquitetura, decisões, testes, problemas e relatório de cada modelo |
 
-As ferramentas que ampliam texturas do jogo trabalham sobre a imagem do seu disco, no seu computador. O resultado delas não é distribuído aqui.
+As ferramentas que ampliam texturas do jogo trabalham sobre a imagem do seu disco, no seu computador. `tools/preparo/` as reúne no botão "Preparar". O resultado não é distribuído aqui.
 
 ## Próximos passos
 
-- As outras pistas em HD no download, sem depender de texturas do jogo.
+- As outras pistas reconstruídas em 3D no nível de Crash Cove.
 - Chefes e pilotos secretos.
 - Arenas de batalha e o mundo da Aventura.
 - Versão para Windows.
@@ -150,6 +158,7 @@ Achou um defeito? Abra uma [issue](https://github.com/Primor-Labs-Admin/CTR-Rena
 - **Produção e direção criativa:** Capivara Elétrica. Desenvolvido com auxílio de IA.
 - **[CTR Native](https://github.com/CTR-tools/ctr-native)** e **[CTR-ModSDK](https://github.com/CTR-tools/CTR-ModSDK)**: equipe CTR-tools e colaboradores. Sem o trabalho deles, este projeto não existiria.
 - **[PsyCross](https://github.com/OpenDriver2/PsyCross)** e **[SDL3](https://github.com/libsdl-org/SDL)**: bases da plataforma.
+- **[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)**: ampliação das texturas no preparo.
 - **Fontes:** Lilita One e Bangers, sob a SIL Open Font License.
 - **Jogo original:** Naughty Dog, 1999.
 

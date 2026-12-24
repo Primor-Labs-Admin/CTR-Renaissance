@@ -174,3 +174,14 @@ Licensed under the SIL Open Font License 1.1; the copyright notice and full text
 `tools/launcher/som32` redistributes unmodified 32-bit builds of PulseAudio client libraries and their
 dependencies from Ubuntu. Their licences are in `tools/launcher/som32/licencas`; the sources are available from
 <https://packages.ubuntu.com/>.
+
+## On-device HD preparer (`preparo/`, public package only)
+
+Runs on the player's computer and builds the HD scenery, textures, icons and previews from the player's own disc image.
+
+- Python (python-build-standalone build), PSF License, with Tcl/Tk (Tcl/Tk License)
+- NumPy and SciPy (BSD-3-Clause), Pillow (MIT-CMU), OpenCV (Apache-2.0; its wheel includes FFmpeg under LGPL-2.1)
+- Real-ESRGAN models (BSD-3-Clause), Real-ESRGAN-ncnn-vulkan (MIT), ncnn (BSD-3-Clause)
+- Vulkan loader (Apache-2.0) and libgomp (GPL-3.0 with GCC Runtime Library Exception), Ubuntu builds
+
+License texts: `preparo/licencas` and `preparo/python/lib/python3.12`.

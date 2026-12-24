@@ -27,4 +27,8 @@ tem_pulse32() {
 if [ -d som32 ] && ! tem_pulse32; then
   export LD_LIBRARY_PATH="$PWD/som32${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
+# Primeira vez no pacote público: faz as partes HD a partir do disco do jogador.
+if [ $# -eq 0 ] && [ -x preparo/preparar.sh ] && [ ! -f assets_hd/.preparado ]; then
+  ./preparo/preparar.sh; [ $? -eq 1 ] && exit 0
+fi
 exec ./ctr_native "$@"
