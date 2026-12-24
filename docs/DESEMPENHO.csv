@@ -1,0 +1,7 @@
+data,cenario,resolucao,modo,quadros,frametime_medio_ms,p50_ms,p95_ms,p99_ms,max_ms,fps_sem_limite,ram_pico_mib,vram_modelos_texturas_mib,carga_assets_ms,atores_hd_medio,draw_calls_hd_medio,triangulos_hd_medio,observacao
+2026-12-22,volta Crash Cove (8 conjuntos HD; perfil high; texturas 2K; SSAA 2),1920x1080,classic,1178,1.509,1.366,2.366,2.640,3.126,663,67,0,0,0,0,0,janela oculta; glFinish por quadro
+2026-12-22,volta Crash Cove (8 conjuntos HD; perfil high; texturas 2K; SSAA 2),1920x1080,hd,1178,2.721,2.397,3.912,4.495,7.471,367,87,1161.1,2917,2.60,36.01,175841,idem
+2026-12-22,volta Crash Cove (8 conjuntos HD; perfil high; texturas 2K; SSAA 2),1280x720,classic,1178,1.436,1.338,2.315,2.472,2.898,697,67,0,0,0,0,0,idem
+2026-12-22,volta Crash Cove (8 conjuntos HD; perfil high; texturas 2K; SSAA 2),1280x720,hd,1178,2.025,1.861,2.915,3.221,3.642,494,86,1161.1,2960,2.60,36.01,123363,idem
+2026-12-22,repeticao 1920x1080,1920x1080,classic,1178,1.393,1.384,1.581,1.679,2.034,718,68,0,0,0,0,0,idem
+2026-12-22,repeticao 1920x1080,1920x1080,hd,1178,2.274,2.176,3.138,3.847,4.897,440,86,1161.1,,2.60,36.01,,idem

@@ -1,0 +1,6 @@
+cenario	quadros	identico	primeira_divergencia	tempos_de_volta_D0_classico	tempos_de_volta_D0_hd
+race_full_crash	5182	SIM	-	0 37728 76736 	0 37728 76736 
+race_full_crash_adversario	5206	SIM	-	0 37728 76736 	0 37728 76736 
+cup_probe	21500	SIM	-	0 37632 74176 0 58240 118015 0 45696 89056 0 39168 78176 	0 37632 74176 0 58240 118015 0 45696 89056 0 39168 78176 
+vs2p_duas_voltas	3743	SIM	-	0 37824 	0 37824 
+timetrial_ghost	6046	SIM	-	0 37760 74272 	0 37760 74272 

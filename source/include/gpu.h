@@ -1,0 +1,164 @@
+#ifndef CTR_NATIVE_GPU_H
+#define CTR_NATIVE_GPU_H
+
+#ifdef CTR_NATIVE
+#include <platform/native_gpu_links.h>
+#endif
+
+// PS1 primitive tags store the next OT link as 24 bits. Native routes this
+// through a GPU link-token bridge so the packet layout stays retail-shaped.
+static inline u32 CtrGpu_PrimToOTLink24(const void *prim)
+{
+#ifdef CTR_NATIVE
+	return NativeGpuLinks_FromHostPointer(prim);
+#else
+	return (u32)((u32)prim & 0xffffffu);
+#endif
+}
+
+static inline u32 CtrGpu_PackOTTag(u32 ot, u32 tag)
+{
+	return ((u32)ot & 0xffffffu) | tag;
+}
+
+#ifdef CTR_NATIVE
+static inline b32 CtrGpu_IsCurrentOTRange(const struct DB *db, const u32 *start, const u32 *end)
+{
+	u32 rangeStart;
+	u32 rangeEnd;
+	u32 otStart;
+	u32 otCursor;
+
+	if ((db == NULL) || (start == NULL) || (end == NULL))
+	{
+		return false;
+	}
+
+	rangeStart = (u32)start;
+	rangeEnd = (u32)end;
+	otStart = (u32)db->otMem.start;
+	otCursor = (u32)db->otMem.cursor;
+
+	if (rangeEnd < rangeStart)
+	{
+		return false;
+	}
+
+	return (rangeStart >= otStart) && (rangeEnd < otCursor);
+}
+
+#endif
+
+static inline void CtrGpu_WriteColorCode(u8 *r, u32 colorCode)
+{
+#ifdef CTR_NATIVE
+	r[0] = (u8)colorCode;
+	r[1] = (u8)(colorCode >> 8);
+	r[2] = (u8)(colorCode >> 16);
+	r[3] = (u8)(colorCode >> 24);
+#else
+	*(CtrPackedU32 *)r = colorCode;
+#endif
+}
+
+static inline void CtrGpu_WritePackedXY(VERTTYPE *x, u32 xy)
+{
+#ifdef CTR_NATIVE
+	x[0] = (VERTTYPE)xy;
+	x[1] = (VERTTYPE)(xy >> 16);
+#else
+	*(CtrPackedU32 *)x = xy;
+#endif
+}
+
+static inline void CtrGpu_WritePackedUV(u8 *u, u16 uv)
+{
+#ifdef CTR_NATIVE
+	u[0] = (u8)uv;
+	u[1] = (u8)(uv >> 8);
+#else
+	*(CtrPackedU16 *)u = uv;
+#endif
+}
+
+static inline void CtrGpu_WritePackedUVWord(u8 *u, u32 uvTpage)
+{
+#ifdef CTR_NATIVE
+	u[0] = (u8)uvTpage;
+	u[1] = (u8)(uvTpage >> 8);
+	u[2] = (u8)(uvTpage >> 16);
+	u[3] = (u8)(uvTpage >> 24);
+#else
+	*(CtrPackedU32 *)u = uvTpage;
+#endif
+}
+
+CTR_STATIC_ASSERT(sizeof(POLY_FT4) == 0x28);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, tag) == 0x00);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, r0) == 0x04);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, code) == 0x07);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, x0) == 0x08);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, u0) == 0x0C);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, x1) == 0x10);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, u1) == 0x14);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, x2) == 0x18);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, u2) == 0x1C);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, x3) == 0x20);
+CTR_STATIC_ASSERT(offsetof(POLY_FT4, u3) == 0x24);
+
+CTR_STATIC_ASSERT(sizeof(POLY_GT4) == 0x34);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, tag) == 0x00);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, r0) == 0x04);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, code) == 0x07);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, x0) == 0x08);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, u0) == 0x0C);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, r1) == 0x10);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, x1) == 0x14);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, u1) == 0x18);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, r2) == 0x1C);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, x2) == 0x20);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, u2) == 0x24);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, r3) == 0x28);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, x3) == 0x2C);
+CTR_STATIC_ASSERT(offsetof(POLY_GT4, u3) == 0x30);
+
+struct CtrGpuDrawModePacket
+{
+	u32 tag;
+	u32 drawMode;
+	u32 terminator;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct CtrGpuDrawModePacket) == 0x0C);
+CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, tag) == 0x00);
+CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, drawMode) == 0x04);
+CTR_STATIC_ASSERT(offsetof(struct CtrGpuDrawModePacket, terminator) == 0x08);
+
+static inline void CtrGpu_LinkPacket24(u32 *ot, u32 *packetTag, const void *packet, u32 tag)
+{
+	*packetTag = CtrGpu_PackOTTag(*ot, tag);
+	*ot = (u32)CtrGpu_PrimToOTLink24(packet);
+}
+
+#ifdef CTR_NATIVE
+// NOTE(aalhendi): Some retail emitters OR the full old OT word, including
+// its high byte. Translate only the new packet's pointer encoding.
+static inline void CtrGpu_LinkPacketFullOTTag(u32 *ot, u32 *packetTag, const void *packet, u32 tag)
+{
+	*packetTag = *ot | tag;
+	*ot = CtrGpu_PrimToOTLink24(packet);
+}
+#endif
+
+static inline void CtrGpu_LinkPrimToOT(u32 *ot, const void *prim)
+{
+	*ot = (u32)CtrGpu_PrimToOTLink24(prim);
+}
+
+// like psn00bsdk's setColor macros but with terrible compiler hacks
+// as the color values are read and written as 32-bit ints these have to be used prior to setting code
+#define setInt32RGB4(p, color0, color1, color2, color3)                                                                              \
+	CtrGpu_WriteColorCode(&(p)->r0, (color0)), CtrGpu_WriteColorCode(&(p)->r1, (color1)), CtrGpu_WriteColorCode(&(p)->r2, (color2)), \
+	    CtrGpu_WriteColorCode(&(p)->r3, (color3))
+
+#endif

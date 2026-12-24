@@ -1,0 +1,259 @@
+#include <common.h>
+
+struct LoadQueueSlot g_loadCurrSlot = {.ptrBigfileCdPos_UNUSED = 0,
+                                       .type_UNUSED = 0,
+                                       .size_UNUSED = 0,
+
+                                       .flags = 0,
+                                       .subfileIndex = -1,
+                                       .ptrDestination = 0,
+                                       .callbackFuncPtr = 0};
+
+struct BigHeader *ptrBigfileCdPos_2 = NULL;
+char queueReady = 1;
+char queueRetry;
+s16 g_loadQueueLength;
+struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT] = {{0}};
+
+#ifndef RETAIL_CURR_SLOT_PAGE
+#define RETAIL_CURR_SLOT_PAGE 0u
+#define RETAIL_CURR_SLOT_LOW  0u
+#endif
+
+void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *destinationPtr, void (*callback)(struct LoadQueueSlot *))
+{
+	struct LoadQueueSlot *lqs;
+	register struct LoadQueueSlot *queueBase;
+	s16 queueLength = g_loadQueueLength;
+	u16 nextQueueLength = (u16)g_loadQueueLength;
+	s32 slotOffset;
+
+	// NOTE(aalhendi): Retail reads the length as signed for indexing and unsigned for the final increment.
+	if (queueLength >= LOAD_QUEUE_SLOT_COUNT)
+	{
+		return;
+	}
+
+	queueBase = &queueSlots[0];
+	slotOffset = queueLength * sizeof(*lqs);
+	lqs = (void *)((char *)(queueBase) + (slotOffset));
+	lqs->flags = 0;
+	lqs->ptrBigfileCdPos_UNUSED = bigfile;
+	lqs->type_UNUSED = type;
+	lqs->subfileIndex = fileIndex;
+	lqs->ptrDestination = destinationPtr;
+	lqs->size_UNUSED = 0;
+	lqs->callbackFuncPtr = callback;
+
+	g_loadQueueLength = nextQueueLength + 1;
+}
+
+void LOAD_CDRequestCallback(struct LoadQueueSlot *lqs)
+{
+	if (lqs->callbackFuncPtr != NULL)
+	{
+		lqs->callbackFuncPtr(lqs);
+	}
+
+	queueReady = 1;
+}
+
+void LOAD_NextQueuedFile(void)
+{
+	struct LoadQueueSlot *curr;
+	int i;
+	int ready = queueReady;
+
+	if ((ready != 0) && (XA_State == 0) && (g_loadQueueLength != 0))
+	{
+		int retry = queueRetry;
+		u32 destPage;
+		queueReady = 0;
+		CTR_PSX_MEMORY_BARRIER();
+		i = LOAD_QUEUE_FIRST_PENDING_SLOT;
+
+		if (retry == 0)
+		{
+			int pendingLength;
+			{
+				register CtrPackedU32 *destWords CTR_PSX_REGISTER("$10");
+				register CtrPackedU32 *sourceWords CTR_PSX_REGISTER("$11");
+				register u32 word0 CTR_PSX_REGISTER("$8");
+				register u32 word1 CTR_PSX_REGISTER("$9");
+				register u32 sourcePage CTR_PSX_REGISTER("$3");
+				destPage = RETAIL_CURR_SLOT_PAGE;
+				pendingLength = g_loadQueueLength;
+				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(sourcePage, "queueSlots", pendingLength);
+				CTR_PSX_ADD_SYMBOL_LOW(sourceWords, sourcePage, "queueSlots", (CtrPackedU32 *)&queueSlots[0]);
+				CTR_PSX_ADD_SYMBOL_LOW(destWords, destPage, "g_loadCurrSlot", (CtrPackedU32 *)&g_loadCurrSlot);
+				CTR_PSX_OBSERVE_VALUE(destWords);
+				word0 = sourceWords[0];
+				word1 = sourceWords[1];
+				destWords[0] = word0;
+				destWords[1] = word1;
+				word0 = sourceWords[2];
+				word1 = sourceWords[3];
+				destWords[2] = word0;
+				destWords[3] = word1;
+				word0 = sourceWords[4];
+				word1 = sourceWords[5];
+				destWords[4] = word0;
+				destWords[5] = word1;
+				// NOTE(aalhendi): Keep the final pair ahead of the pending-length test.
+				CTR_PSX_MEMORY_BARRIER();
+			}
+
+			if (i < pendingLength)
+			{
+				struct LoadQueueSlot *copyDst;
+				struct LoadQueueSlot *copySrc;
+#ifdef CTR_NATIVE
+				copyDst = &queueSlots[0];
+				copySrc = &queueSlots[1];
+#else
+				register char *copyBase;
+				copyBase = (char *)&queueSlots[0] - sizeof(*copyDst);
+				copyDst = (struct LoadQueueSlot *)(copyBase + sizeof(*copyDst));
+				copySrc = (struct LoadQueueSlot *)(copyBase + 2 * sizeof(*copySrc));
+#endif
+				do
+				{
+#ifdef CTR_NATIVE
+					*copyDst = *copySrc;
+#else
+					// NOTE(aalhendi): Retail copies each pending slot as four words,
+					// then two words; the compiler's struct copy changes this order.
+					__asm__ volatile("lw $8,0(%0)\n\t"
+					                 "lw $9,4(%0)\n\t"
+					                 "lw $10,8(%0)\n\t"
+					                 "lw $11,12(%0)\n\t"
+					                 "sw $8,0(%1)\n\t"
+					                 "sw $9,4(%1)\n\t"
+					                 "sw $10,8(%1)\n\t"
+					                 "sw $11,12(%1)\n\t"
+					                 "lw $8,16(%0)\n\t"
+					                 "lw $9,20(%0)\n\t"
+					                 "sw $8,16(%1)\n\t"
+					                 "sw $9,20(%1)"
+					                 :
+					                 : "r"(copySrc), "r"(copyDst)
+					                 : "$8", "$9", "$10", "$11", "memory");
+#endif
+					copyDst++;
+					copySrc++;
+					i++;
+				} while (i < g_loadQueueLength);
+				destPage = RETAIL_CURR_SLOT_PAGE;
+			}
+		}
+		else
+		{
+			queueRetry = 0;
+			destPage = RETAIL_CURR_SLOT_PAGE;
+		}
+
+#ifdef CTR_NATIVE
+		curr = &g_loadCurrSlot;
+#else
+		CTR_PSX_ADD_SYMBOL_LOW(curr, destPage, "g_loadCurrSlot", &g_loadCurrSlot);
+#endif
+		switch (curr->type_UNUSED)
+		{
+		case LT_RAW:
+		{
+			register u32 requestType CTR_PSX_REGISTER("$5");
+			register u32 subfileIndex CTR_PSX_REGISTER("$6");
+			register void *destination CTR_PSX_REGISTER("$7");
+			u32 *sizePtr;
+			struct BigHeader *bigfile;
+#ifndef CTR_NATIVE
+			void *readResult;
+#endif
+			requestType = LT_SETADDR;
+			subfileIndex = curr->subfileIndex;
+			destination = curr->ptrDestination;
+			sizePtr = &curr->size_UNUSED;
+#ifdef CTR_NATIVE
+			bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
+			curr->ptrDestination = LOAD_ReadFile_ex(bigfile, requestType, subfileIndex, destination, sizePtr, LOAD_CDRequestCallback);
+#else
+			// NOTE(aalhendi): GCC hoists the bigfile load ahead of the outgoing
+			// stack arguments. This call setup keeps the retail delay slot/order.
+			__asm__ volatile(".set\tnoreorder\n\t"
+			                 "addiu $2,%4,16\n\t"
+			                 "sw $2,16($29)\n\t"
+			                 "lui $2,%%hi(LOAD_CDRequestCallback)\n\t"
+			                 "lw $4,%%lo("
+			                 "g_loadCurrSlot"
+			                 ")(%5)\n\t"
+			                 "addiu $2,$2,%%lo(LOAD_CDRequestCallback)\n\t"
+			                 "jal LOAD_ReadFile_ex\n\t"
+			                 "sw $2,20($29)\n\t"
+			                 ".set\treorder"
+			                 : "=r"(readResult)
+			                 : "r"(requestType), "r"(subfileIndex), "r"(destination), "r"(curr), "r"(destPage)
+			                 : "$31", "memory");
+			curr->ptrDestination = readResult;
+#endif
+			break;
+		}
+
+		case LT_DRAM:
+		{
+			register struct BigHeader *bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
+			register u32 subfileIndex = curr->subfileIndex;
+			void *destination = curr->ptrDestination;
+			u32 *sizePtr = &curr->size_UNUSED;
+			u32 callback = (u32)(s32)curr->callbackFuncPtr;
+			curr->ptrDestination = LOAD_DramFile(bigfile, subfileIndex, destination, sizePtr, (int)callback);
+			break;
+		}
+
+		case LT_VRAM:
+		{
+			u32 *sizePtr = &curr->size_UNUSED;
+			register struct BigHeader *bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
+			register u32 subfileIndex = curr->subfileIndex;
+			void *destination = curr->ptrDestination;
+			u32 callback;
+			callback = (u32)(s32)curr->callbackFuncPtr;
+			curr->ptrDestination = LOAD_VramFile(bigfile, subfileIndex, destination, sizePtr, (int)callback);
+			break;
+		}
+		}
+
+		g_loadQueueLength--;
+	}
+
+	{
+		u32 frameFinished = frameFinishedVRAM;
+		if (frameFinished != 0)
+		{
+			if ((u32)(GAME_TRACKER->frameTimer_VsyncCallback - frameFinished) >= LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES)
+			{
+				u16 flags;
+				curr = &g_loadCurrSlot;
+				if (curr->callbackFuncPtr != NULL)
+				{
+					curr->callbackFuncPtr(curr);
+				}
+
+				flags = curr->flags;
+				frameFinishedVRAM = 0;
+
+#if defined(CTR_NATIVE)
+				// NOTE(aalhendi): CTR_NATIVE marks Mempack allocations with a host-only
+				// flag while the retail path uses LT_SETADDR for the same ownership.
+				if ((flags & (LT_SETADDR | LT_MEMPACK)) != 0)
+#else
+				if ((flags & LT_SETADDR) != 0)
+#endif
+				{
+					MEMPACK_PopState();
+				}
+
+				queueReady = 1;
+			}
+		}
+	}
+}

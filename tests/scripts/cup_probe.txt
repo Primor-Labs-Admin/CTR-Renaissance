@@ -1,0 +1,122 @@
+until menu 0 200000
+wait 300
+tap START 8 150
+tap START 8 150
+tap DOWN 8 40
+tap DOWN 8 40
+tap CROSS 8 100
+tap DOWN 8 40
+tap CROSS 8 100
+shot c0
+tap CROSS 8 100
+tap CROSS 8 120
+shot c1
+tap CROSS 8 120
+shot c2
+tap CROSS 8 120
+shot c3
+tap CROSS 8 120
+until ingame 0 6000
+until go 0 4000
+mark race0
+autopilot on
+until finished 0 20000
+mark fin0
+autopilot off
+wait 240
+shot r0a
+tap CROSS 8 90
+shot r0k0
+tap CROSS 8 90
+shot r0k1
+tap CROSS 8 90
+shot r0k2
+tap CROSS 8 90
+shot r0k3
+tap CROSS 8 90
+shot r0k4
+tap CROSS 8 90
+shot r0k5
+tap CROSS 8 90
+shot r0k6
+tap CROSS 8 90
+shot r0k7
+until go 0 4000
+mark race1
+autopilot on
+until finished 0 20000
+mark fin1
+autopilot off
+wait 240
+shot r1a
+tap CROSS 8 90
+shot r1k0
+tap CROSS 8 90
+shot r1k1
+tap CROSS 8 90
+shot r1k2
+tap CROSS 8 90
+shot r1k3
+tap CROSS 8 90
+shot r1k4
+tap CROSS 8 90
+shot r1k5
+tap CROSS 8 90
+shot r1k6
+tap CROSS 8 90
+shot r1k7
+until go 0 4000
+mark race2
+autopilot on
+until finished 0 20000
+mark fin2
+autopilot off
+wait 240
+shot r2a
+tap CROSS 8 90
+shot r2k0
+tap CROSS 8 90
+shot r2k1
+tap CROSS 8 90
+shot r2k2
+tap CROSS 8 90
+shot r2k3
+tap CROSS 8 90
+shot r2k4
+tap CROSS 8 90
+shot r2k5
+tap CROSS 8 90
+shot r2k6
+tap CROSS 8 90
+shot r2k7
+until go 0 4000
+mark race3
+autopilot on
+until finished 0 20000
+mark fin3
+autopilot off
+wait 240
+shot r3a
+tap CROSS 8 90
+shot r3k0
+tap CROSS 8 90
+shot r3k1
+tap CROSS 8 90
+shot r3k2
+tap CROSS 8 90
+shot r3k3
+tap CROSS 8 90
+shot r3k4
+tap CROSS 8 90
+shot r3k5
+tap CROSS 8 90
+shot r3k6
+tap CROSS 8 90
+shot r3k7
+wait 300
+shot p1
+wait 200
+shot p2
+wait 200
+shot p3
+exit

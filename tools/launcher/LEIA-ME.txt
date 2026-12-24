@@ -1,0 +1,53 @@
+CRASH TEAM RACER RENAISSANCE — versão alpha
+Camada gráfica HD opcional para o CTR Native
+================================================================
+
+COMO JOGAR
+1. Copie a imagem do SEU disco original de Crash Team Racing (NTSC-U) para a
+   pasta "assets" com o nome  ctr-u.bin  (ela não vem neste pacote).
+2. Dê dois cliques em "Jogar-CTR-Renaissance.sh" (ou no atalho
+   "CTR-Renaissance.desktop"). Se o sistema perguntar, escolha "Executar".
+
+CLASSIC x RENAISSANCE HD
+- A tecla TAB alterna, a qualquer momento, entre o visual CLASSIC (original)
+  e o RENAISSANCE HD. A escolha fica gravada em "renaissance.ini".
+- No modo HD, os pilotos que têm modelo novo instalado em "assets_hd"
+  aparecem em alta definição; os demais continuam com o visual original.
+- Se algum arquivo HD de um piloto faltar ou estiver corrompido, aquele piloto
+  volta sozinho ao visual clássico. Um piloto sem kart HD próprio usa o kart
+  HD do Crash.
+- Traçado, física, velocidade, IA, tempos e saves são os do jogo original. Em
+  Crash Cove, no modo HD, os objetos sólidos novos que ficam soltos ao alcance
+  do kart (cercas, placas, pedras, postes) têm colisão própria. Vale o modo em
+  que a corrida começou; trocar com TAB no meio não muda a corrida.
+
+CONTROLE NOS MENUS (tipo Xbox)
+- A confirma, B cancela ou volta. As dicas aparecem na tela.
+- No menu principal, a última opção sai do jogo (pede confirmação).
+
+OPÇÕES DE VÍDEO (tecla ESC, ou botão Guide do controle)
+- Gráficos: Clássico ou Renaissance HD.
+- Proporção: Widescreen (campo de visão mais largo, sem esticar a imagem) ou
+  4:3 original com faixas laterais.
+- Resolução: 1280 x 720 até 4K, limitada ao seu monitor; 1920 x 1080 = Full HD.
+  Um tamanho igual ao do monitor abre em tela cheia.
+- Tela cheia e Sincronia vertical.
+- O jogo fica parado enquanto o menu está aberto; as escolhas são gravadas ao fechar.
+- F11 também alterna tela cheia.
+
+renaissance.ini (criado na primeira execução)
+  graphics = hd | classic   visual ao abrir
+  ssaa = 2                  suavização (1 = mais leve, 2 = padrão, 3 = máximo)
+  lod_bias = 0              -2..2 (negativo = mais detalhe)
+  texturas_2k = 0 | 1       1 usa texturas menores (menos memória de vídeo)
+
+PROBLEMAS
+- Tela preta ou "arquivo não encontrado": confira o passo 1.
+- Sem som: mantenha a pasta "som32" ao lado do jogo. Com ela, o som funciona pelo
+  lançador, pelo atalho ou abrindo o "ctr_native" direto.
+- Placa de vídeo fraca: use texturas_2k = 1 e ssaa = 1.
+- Para desligar tudo: graphics = classic, ou apague a pasta "assets_hd".
+
+Produção e direção criativa: Capivara Elétrica.
+Projeto de fã, sem vínculo com os donos da marca Crash Team Racing.
+Este pacote não contém a imagem do jogo, saves nem dados originais do disco.

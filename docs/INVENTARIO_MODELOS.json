@@ -1,0 +1,461 @@
+{
+ "gerado_em": "2026-12-22T14:10:33",
+ "modelos": [
+  {
+   "arquivo_drive": "Crash_HD_MASTER.glb",
+   "sha256": "de7b7b61938f300da37a45210c3c11125c5bb791d6aa7dada7c5aab6deaa302b",
+   "id": "crash",
+   "tipo": "piloto",
+   "piloto": "Crash",
+   "triangulos_master": 528048,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 45,
+   "escala": 1.65,
+   "kart_de_referencia": "assumido",
+   "texturas": [
+    "crash_basecolor.jpg",
+    "crash_basecolor_2k.jpg",
+    "crash_basecolor_toon.jpg",
+    "crash_basecolor_toon_2k.jpg",
+    "crash_fx.jpg",
+    "crash_normal.png",
+    "crash_normal_2k.png",
+    "crash_orm.jpg",
+    "crash_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Cortex_HD_MASTER.glb",
+   "sha256": "10e2a2f73785325980e13258b7ea93fb08d491f428cf91892ce617e2a8e9aa23",
+   "id": "cortex",
+   "tipo": "piloto",
+   "piloto": "Cortex",
+   "triangulos_master": 591058,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 49,
+   "escala": 1.8,
+   "kart_de_referencia": "kart_cortex",
+   "texturas": [
+    "cortex_basecolor.jpg",
+    "cortex_basecolor_2k.jpg",
+    "cortex_basecolor_toon.jpg",
+    "cortex_basecolor_toon_2k.jpg",
+    "cortex_fx.jpg",
+    "cortex_normal.png",
+    "cortex_normal_2k.png",
+    "cortex_orm.jpg",
+    "cortex_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Tiny_Tiger_HD_MASTER.glb",
+   "sha256": "8603fdc48578e5f466ac522affdea3d4b4ca3278f6fce7f23365a67beaf2a830",
+   "id": "tiny",
+   "tipo": "piloto",
+   "piloto": "Tiny Tiger",
+   "triangulos_master": 961408,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 36,
+   "escala": 1.5,
+   "kart_de_referencia": "kart_tiny",
+   "texturas": [
+    "tiny_basecolor.jpg",
+    "tiny_basecolor_2k.jpg",
+    "tiny_basecolor_toon.jpg",
+    "tiny_basecolor_toon_2k.jpg",
+    "tiny_fx.jpg",
+    "tiny_normal.png",
+    "tiny_normal_2k.png",
+    "tiny_orm.jpg",
+    "tiny_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Coco_HD_MASTER.glb",
+   "sha256": "fceca9963e75e2cd74d95f0cb5006e9cb9a028c7762c0196f10f0dc47b5ba1ff",
+   "id": "coco",
+   "tipo": "piloto",
+   "piloto": "Coco",
+   "triangulos_master": 538168,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 51,
+   "escala": 1.8,
+   "kart_de_referencia": "kart_coco",
+   "texturas": [
+    "coco_basecolor.jpg",
+    "coco_basecolor_2k.jpg",
+    "coco_basecolor_toon.jpg",
+    "coco_basecolor_toon_2k.jpg",
+    "coco_fx.jpg",
+    "coco_normal.png",
+    "coco_normal_2k.png",
+    "coco_orm.jpg",
+    "coco_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "NGin_HD_MASTER.glb",
+   "sha256": "b7868a534309049d79a5b57d3e353470ff4e87e5772271d2d4d72970d3d14d91",
+   "id": "ngin",
+   "tipo": "piloto",
+   "piloto": "N. Gin",
+   "triangulos_master": 775750,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 48,
+   "escala": 1.7,
+   "kart_de_referencia": "kart_ngin",
+   "texturas": [
+    "ngin_basecolor.jpg",
+    "ngin_basecolor_2k.jpg",
+    "ngin_basecolor_toon.jpg",
+    "ngin_basecolor_toon_2k.jpg",
+    "ngin_fx.jpg",
+    "ngin_normal.png",
+    "ngin_normal_2k.png",
+    "ngin_orm.jpg",
+    "ngin_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Dingodile_HD_MASTER.glb",
+   "sha256": "3b65990f3bc700de2355001670ae48a2972a2acb9b94a156f12fe047e56f8af8",
+   "id": "dingo",
+   "tipo": "piloto",
+   "piloto": "Dingodile",
+   "triangulos_master": 785764,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 51,
+   "escala": 1.7,
+   "kart_de_referencia": "kart_dingo",
+   "texturas": [
+    "dingo_basecolor.jpg",
+    "dingo_basecolor_2k.jpg",
+    "dingo_basecolor_toon.jpg",
+    "dingo_basecolor_toon_2k.jpg",
+    "dingo_fx.jpg",
+    "dingo_normal.png",
+    "dingo_normal_2k.png",
+    "dingo_orm.jpg",
+    "dingo_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Polar_HD_MASTER.glb",
+   "sha256": "e0d7de9dfec35fdd96a9d1352f6f55837901a22f2e4fa263a01235976a54fbfa",
+   "id": "polar",
+   "tipo": "piloto",
+   "piloto": "Polar",
+   "triangulos_master": 629192,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 46,
+   "escala": 1.62,
+   "kart_de_referencia": "kart_polar",
+   "texturas": [
+    "polar_basecolor.jpg",
+    "polar_basecolor_2k.jpg",
+    "polar_basecolor_toon.jpg",
+    "polar_basecolor_toon_2k.jpg",
+    "polar_fx.jpg",
+    "polar_normal.png",
+    "polar_normal_2k.png",
+    "polar_orm.jpg",
+    "polar_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Pura_HD_MASTER.glb",
+   "sha256": "74a22f1437a988bbedc1d2728470aee6061b57cfdaa58ec927eb3abbdbf078e8",
+   "id": "pura",
+   "tipo": "piloto",
+   "piloto": "Pura",
+   "triangulos_master": 662702,
+   "pronto": true,
+   "lods": {
+    "lod0": 90000,
+    "lod1": 40000,
+    "lod2": 15000,
+    "lod3": 5600
+   },
+   "juntas": 52,
+   "escala": 1.65,
+   "kart_de_referencia": "kart_pura",
+   "texturas": [
+    "pura_basecolor.jpg",
+    "pura_basecolor_2k.jpg",
+    "pura_basecolor_toon.jpg",
+    "pura_basecolor_toon_2k.jpg",
+    "pura_fx.jpg",
+    "pura_normal.png",
+    "pura_normal_2k.png",
+    "pura_orm.jpg",
+    "pura_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Crash_Kart_HD_MASTER.glb",
+   "sha256": "79a90a138ee1477f33072f9555768d414d218a02fb8a93c6917a70b7b19dd422",
+   "id": "kart01",
+   "tipo": "kart",
+   "piloto": "Crash",
+   "triangulos_master": 962658,
+   "pronto": true,
+   "lods": {
+    "lod0": 90620,
+    "lod1": 37996,
+    "lod2": 14198,
+    "lod3": 5778
+   },
+   "texturas": [
+    "kart01_basecolor.jpg",
+    "kart01_basecolor_2k.jpg",
+    "kart01_basecolor_toon.jpg",
+    "kart01_basecolor_toon_2k.jpg",
+    "kart01_fx.jpg",
+    "kart01_normal.png",
+    "kart01_normal_2k.png",
+    "kart01_orm.jpg",
+    "kart01_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Cortex_Kart_HD_MASTER.glb",
+   "sha256": "171ecdf786689b9df49d21cd2df0df80701b3ffbe67981c0a056655399f6c8dc",
+   "id": "kart_cortex",
+   "tipo": "kart",
+   "piloto": "Cortex",
+   "triangulos_master": 999138,
+   "pronto": true,
+   "lods": {
+    "lod0": 78399,
+    "lod1": 33999,
+    "lod2": 14090,
+    "lod3": 4945
+   },
+   "texturas": [
+    "kart_cortex_basecolor.jpg",
+    "kart_cortex_basecolor_2k.jpg",
+    "kart_cortex_basecolor_toon.jpg",
+    "kart_cortex_basecolor_toon_2k.jpg",
+    "kart_cortex_fx.jpg",
+    "kart_cortex_normal.png",
+    "kart_cortex_normal_2k.png",
+    "kart_cortex_orm.jpg",
+    "kart_cortex_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Tiny_Tiger_Kart_HD_MASTER.glb",
+   "sha256": "2510a45da19ae0a87293804442a42d8cf2ad2062ba6cdd6d1da73868ad090d72",
+   "id": "kart_tiny",
+   "tipo": "kart",
+   "piloto": "Tiny Tiger",
+   "triangulos_master": 974540,
+   "pronto": true,
+   "lods": {
+    "lod0": 78395,
+    "lod1": 33999,
+    "lod2": 14100,
+    "lod3": 4948
+   },
+   "texturas": [
+    "kart_tiny_basecolor.jpg",
+    "kart_tiny_basecolor_2k.jpg",
+    "kart_tiny_basecolor_toon.jpg",
+    "kart_tiny_basecolor_toon_2k.jpg",
+    "kart_tiny_fx.jpg",
+    "kart_tiny_normal.png",
+    "kart_tiny_normal_2k.png",
+    "kart_tiny_orm.jpg",
+    "kart_tiny_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Coco_Kart_HD_MASTER.glb",
+   "sha256": "4e8f1647b7693604b33c09b35945d3bddf798914ccd80e01d81859c1af909381",
+   "id": "kart_coco",
+   "tipo": "kart",
+   "piloto": "Coco",
+   "triangulos_master": 974090,
+   "pronto": true,
+   "lods": {
+    "lod0": 78398,
+    "lod1": 33996,
+    "lod2": 14099,
+    "lod3": 4950
+   },
+   "texturas": [
+    "kart_coco_basecolor.jpg",
+    "kart_coco_basecolor_2k.jpg",
+    "kart_coco_basecolor_toon.jpg",
+    "kart_coco_basecolor_toon_2k.jpg",
+    "kart_coco_fx.jpg",
+    "kart_coco_normal.png",
+    "kart_coco_normal_2k.png",
+    "kart_coco_orm.jpg",
+    "kart_coco_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "NGin_Kart_HD_MASTER.glb",
+   "sha256": "d9a5345fdffb218378f4ae3f4c4f300fb2657c3e541ef575a8582381e78f42ba",
+   "id": "kart_ngin",
+   "tipo": "kart",
+   "piloto": "N. Gin",
+   "triangulos_master": 972094,
+   "pronto": true,
+   "lods": {
+    "lod0": 78399,
+    "lod1": 33997,
+    "lod2": 14099,
+    "lod3": 4949
+   },
+   "texturas": [
+    "kart_ngin_basecolor.jpg",
+    "kart_ngin_basecolor_2k.jpg",
+    "kart_ngin_basecolor_toon.jpg",
+    "kart_ngin_basecolor_toon_2k.jpg",
+    "kart_ngin_fx.jpg",
+    "kart_ngin_normal.png",
+    "kart_ngin_normal_2k.png",
+    "kart_ngin_orm.jpg",
+    "kart_ngin_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Dingodile_Kart_HD_MASTER.glb",
+   "sha256": "03722b508063f1ae38f5c1b27bf5e06dc2ff4cb367a25885e230f4c0b6b6c182",
+   "id": "kart_dingo",
+   "tipo": "kart",
+   "piloto": "Dingodile",
+   "triangulos_master": 999656,
+   "pronto": true,
+   "lods": {
+    "lod0": 77152,
+    "lod1": 33997,
+    "lod2": 14096,
+    "lod3": 4949
+   },
+   "texturas": [
+    "kart_dingo_basecolor.jpg",
+    "kart_dingo_basecolor_2k.jpg",
+    "kart_dingo_basecolor_toon.jpg",
+    "kart_dingo_basecolor_toon_2k.jpg",
+    "kart_dingo_fx.jpg",
+    "kart_dingo_normal.png",
+    "kart_dingo_normal_2k.png",
+    "kart_dingo_orm.jpg",
+    "kart_dingo_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Polar_Kart_HD_MASTER.glb",
+   "sha256": "36f7faf56084c2e08755244d60d10d77c03b8e4e6878a4823a1987f3299d8a24",
+   "id": "kart_polar",
+   "tipo": "kart",
+   "piloto": "Polar",
+   "triangulos_master": 959166,
+   "pronto": true,
+   "lods": {
+    "lod0": 78398,
+    "lod1": 33997,
+    "lod2": 14099,
+    "lod3": 4949
+   },
+   "texturas": [
+    "kart_polar_basecolor.jpg",
+    "kart_polar_basecolor_2k.jpg",
+    "kart_polar_basecolor_toon.jpg",
+    "kart_polar_basecolor_toon_2k.jpg",
+    "kart_polar_fx.jpg",
+    "kart_polar_normal.png",
+    "kart_polar_normal_2k.png",
+    "kart_polar_orm.jpg",
+    "kart_polar_orm_2k.jpg"
+   ],
+   "blend": true
+  },
+  {
+   "arquivo_drive": "Pura_Kart_HD_MASTER.glb",
+   "sha256": "ad4dceded8c1002acea5f114dd217cc2b7a457b66553c337329988410406062a",
+   "id": "kart_pura",
+   "tipo": "kart",
+   "piloto": "Pura",
+   "triangulos_master": 973196,
+   "pronto": true,
+   "lods": {
+    "lod0": 78398,
+    "lod1": 34000,
+    "lod2": 14095,
+    "lod3": 4948
+   },
+   "texturas": [
+    "kart_pura_basecolor.jpg",
+    "kart_pura_basecolor_2k.jpg",
+    "kart_pura_basecolor_toon.jpg",
+    "kart_pura_basecolor_toon_2k.jpg",
+    "kart_pura_fx.jpg",
+    "kart_pura_normal.png",
+    "kart_pura_normal_2k.png",
+    "kart_pura_orm.jpg",
+    "kart_pura_orm_2k.jpg"
+   ],
+   "blend": true
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+local_data/
+source/build*/
+builds/*/assets/ctr-u.bin
+**/memcards/
+*.blend1
+__pycache__/
+evidence/**/*.raw
+assets_hd/
+builds/
+blender/*
+!blender/scripts/

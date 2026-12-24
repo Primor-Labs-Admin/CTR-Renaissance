@@ -1,0 +1,17 @@
+until menu 0 200000
+mark menu
+wait 240
+shot m0
+tap START
+wait 120
+shot m1
+tap CROSS
+wait 120
+shot m2
+tap CROSS
+wait 120
+shot m3
+tap CROSS
+wait 120
+shot m4
+exit

@@ -1,0 +1,44 @@
+until menu 0 200000
+wait 300
+tap START 8 150
+tap START 8 150
+tap DOWN 8 40
+tap CROSS 8 120
+shot q0
+tap CROSS 8 120
+shot q1
+tap CROSS 8 120
+shot q2
+tap CROSS 8 120
+until ingame 0 6000
+until go 0 4000
+autopilot on
+until finished 0 20000
+autopilot off
+wait 300
+shot q3
+tap CROSS 8 100
+shot w0
+tap START 8 150
+shot w1
+tap START 8 150
+shot w2
+wait 300
+tapuntil CROSS countdown 4000
+until fresh 0 4000
+mark retry_go
+wait 170
+autopilot on
+shot y0
+wait 30
+shot y1
+wait 40
+shot y2
+wait 60
+shot y3
+wait 120
+shot y4
+wait 300
+shot y5
+wait 4
+exit

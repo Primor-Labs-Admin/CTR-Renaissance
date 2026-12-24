@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Crash Team Racer Renaissance
+Comment=Versão alpha, visual clássico ou HD (Tab alterna)
+Exec=sh -c 'cd "$(dirname "%k")" && ./Jogar-CTR-Renaissance.sh'
+Terminal=false
+Categories=Game;

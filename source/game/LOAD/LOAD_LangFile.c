@@ -1,0 +1,68 @@
+#include <common.h>
+
+char s_lang_buffer[0xC] = "lang buffer";
+s32 langBufferSize CTR_PSX_MATCH_SECTION(".data.langBufferSize") = 0x3F04;
+s32 numLngStrings CTR_PSX_MATCH_SECTION(".data.numLngStrings") = 0;
+void *lngFile;
+
+struct LngFile
+{
+	s32 numStrings;
+	s32 offsetToPtrArr;
+};
+
+// Language index: 0 ja, 1 en, 2 en2, 3 fr, 4 de, 5 it, 6 es, 7 ne.
+void LOAD_LangFile(s32 bigfilePtr, s32 lang)
+{
+	register struct LngFile *loadedLng;
+	u32 size;
+	s16 i;
+	s32 numStrings;
+	char **strArray;
+
+	if (lngFile == NULL)
+	{
+		lngFile = MEMPACK_AllocMem(langBufferSize, s_lang_buffer);
+	}
+
+	{
+		register struct BigHeader *header = (struct BigHeader *)bigfilePtr;
+		register s32 loadType = LT_SETADDR;
+		u32 *sizeOut = &size;
+
+		// NOTE(aalhendi): Finish call-input lifetimes before a2 becomes the returned file pointer.
+		loadedLng = LOAD_ReadFile_ex(header, loadType, BI_LANGUAGEFILE + lang, lngFile, sizeOut, NULL);
+	}
+	if (loadedLng == NULL)
+	{
+		return;
+	}
+
+	{
+		char **loadedStrings;
+		s32 loadedCount;
+
+		// NOTE(aalhendi): Header temporaries end here so v0/v1 can hold the loop address and increment.
+		loadedStrings = (char **)((u32)loadedLng + loadedLng->offsetToPtrArr);
+		loadedCount = loadedLng->numStrings;
+		numLngStrings = loadedCount;
+		lngStrings = loadedStrings;
+		i = 0;
+		if (loadedCount <= 0)
+		{
+			return;
+		}
+		strArray = loadedStrings;
+		numStrings = loadedCount;
+	}
+
+	// NOTE(aalhendi): Retail sign-extends the 16-bit index on both addressing and comparison.
+	do
+	{
+		strArray[i] = (char *)((u32)strArray[i] + (u32)loadedLng);
+		i++;
+	} while (i < numStrings);
+#ifdef CTR_NATIVE
+	Ren_Lang_Install(&lngStrings, numStrings);
+#endif
+}

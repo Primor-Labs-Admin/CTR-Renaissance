@@ -1,0 +1,30 @@
+until menu 0 200000
+wait 300
+tap START 8 150
+tap START 8 150
+tap DOWN 8 40
+tap DOWN 8 40
+tap CROSS 8 100
+tap CROSS 8 100
+tap CROSS 8 100
+tap CROSS 8 120
+tap CROSS 8 120
+tap CROSS 8 120
+tap CROSS 8 120
+until ingame 0 6000
+trace on
+until go 0 3000
+mark go
+autopilot on
+wait 600
+shot a1
+wait 600
+shot a2
+wait 600
+shot a3
+wait 600
+shot a4
+until lap 1 6000
+mark lap1
+shot a5
+exit

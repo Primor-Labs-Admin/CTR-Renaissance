@@ -1,0 +1,200 @@
+#include "PSX_SDK_CdBiosInternal.h"
+
+static inline void psxCdNopReset(void)
+{
+	// NOTE(aalhendi): Materialize each zero argument separately after CdlNop
+	// so li $a0 fills the shell-open guard branch and move $a3, $zero fills jal.
+	s32 c = CdlNop;
+	u8 *p;
+	u8 *r;
+
+	p = NULL;
+	r = NULL;
+	CD_cw(c, p, r, 0);
+}
+
+int CdControl(u8 com, u8 *param, u8 *result)
+{
+	// NOTE(aalhendi): Pin the saved retry-loop state in $s0-$s7 matching retail
+	// libcd sys.c so the prologue saves interleave with invariant setup.
+	u8 *p = param;
+	u8 *res = result;
+	register u8 rawCom CTR_PSX_REGISTER("$20") = com;
+	s32 retry;
+	register u32 c CTR_PSX_REGISTER("$19");
+	const s32 *tbl;
+	CdlCB saved;
+	u32 cOff;
+	const s32 *needsLoc;
+	s32 ret;
+	s32 neg1;
+
+	retry = 3;
+	c = rawCom;
+	tbl = psxCdCmdNeedsLoc;
+	saved = CD_cbsync;
+	cOff = c << 2;
+	needsLoc = (const s32 *)(const void *)((const u8 *)tbl + cOff);
+	ret = 0;
+	neg1 = -1;
+	do
+	{
+		CD_cbsync = NULL;
+		{
+			// NOTE(aalhendi): Keep CdlNop in $t0 across the comparison matching retail.
+			register u32 c1 CTR_PSX_REGISTER("$8") = CdlNop;
+
+			if (c != c1 && (*(const u8 *)&CD_status & CdlStatShellOpen) != 0u)
+			{
+				psxCdNopReset();
+			}
+		}
+		if (p != NULL && *needsLoc != 0)
+		{
+			if (CD_cw(CdlSetloc, p, res, 0) != 0)
+			{
+				goto retry_next;
+			}
+		}
+		CD_cbsync = saved;
+		if (CD_cw(rawCom, p, res, 0) == 0)
+		{
+			goto done;
+		}
+	retry_next:
+		retry--;
+	} while (retry != neg1);
+	CD_cbsync = saved;
+	ret = -1;
+done:
+	return ret + 1;
+}
+
+int CdControlF(u8 com, u8 *param)
+{
+	// NOTE(aalhendi): Pin the saved retry-loop state in $s0-$s7 and let c1
+	// take $s8 matching retail libcd sys.c.
+	u8 *p = param;
+	register u8 rawCom CTR_PSX_REGISTER("$19") = com;
+	s32 retry;
+	u32 c1;
+	register u32 c CTR_PSX_REGISTER("$18");
+	const s32 *tbl;
+	CdlCB saved;
+	u32 cOff;
+	const s32 *needsLoc;
+	s32 ret;
+	s32 neg1;
+
+	retry = 3;
+	c1 = CdlNop;
+	c = rawCom;
+	tbl = psxCdCmdNeedsLoc;
+	saved = CD_cbsync;
+	cOff = c << 2;
+	needsLoc = (const s32 *)(const void *)((const u8 *)tbl + cOff);
+	ret = 0;
+	neg1 = -1;
+	do
+	{
+		CD_cbsync = NULL;
+		if (c != c1 && (*(const u8 *)&CD_status & CdlStatShellOpen) != 0u)
+		{
+			psxCdNopReset();
+		}
+		if (p != NULL && *needsLoc != 0)
+		{
+			// NOTE(aalhendi): Materialize CdlSetloc, param, and NULL result in
+			// $a0/$a1/$a2 so move $a3, $zero fills jal CD_cw matching retail.
+			s32 c2 = CdlSetloc;
+			u8 *p2 = p;
+			u8 *r;
+
+			r = NULL;
+			if (CD_cw(c2, p2, r, 0) != 0)
+			{
+				goto retry_next;
+			}
+		}
+		CD_cbsync = saved;
+		if (CD_cw(rawCom, p, NULL, 1) == 0)
+		{
+			goto done;
+		}
+	retry_next:
+		retry--;
+	} while (retry != neg1);
+	CD_cbsync = saved;
+	ret = -1;
+done:
+	return ret + 1;
+}
+
+int CdControlB(u8 com, u8 *param, u8 *result)
+{
+	// NOTE(aalhendi): Pin the saved retry-loop state in $s0-$s7 and let c1
+	// take $s8 matching retail libcd sys.c.
+	u8 *p = param;
+	u8 *res = result;
+	register u8 rawCom CTR_PSX_REGISTER("$20") = com;
+	s32 retry;
+	u32 c1;
+	register u32 c CTR_PSX_REGISTER("$19");
+	const s32 *tbl;
+	CdlCB saved;
+	u32 cOff;
+	const s32 *needsLoc;
+	s32 neg1;
+	s32 status;
+	s32 ret;
+
+	retry = 3;
+	c1 = CdlNop;
+	c = rawCom;
+	tbl = psxCdCmdNeedsLoc;
+	saved = CD_cbsync;
+	cOff = c << 2;
+	needsLoc = (const s32 *)(const void *)((const u8 *)tbl + cOff);
+	neg1 = -1;
+	do
+	{
+		CD_cbsync = NULL;
+		if (c != c1 && (*(const u8 *)&CD_status & CdlStatShellOpen) != 0u)
+		{
+			psxCdNopReset();
+		}
+		if (p != NULL && *needsLoc != 0)
+		{
+			if (CD_cw(CdlSetloc, p, res, 0) != 0)
+			{
+				goto retry_next;
+			}
+		}
+		CD_cbsync = saved;
+		if (CD_cw(rawCom, p, res, 0) == 0)
+		{
+			status = 0;
+			goto loop_done;
+		}
+	retry_next:
+		retry--;
+	} while (retry != neg1);
+	CD_cbsync = saved;
+	status = -1;
+loop_done:
+	{
+		// NOTE(aalhendi): Initialize m0 to 0 ahead of the status branch so
+		// move $a0, $zero fills the bnez delay slot instead of copying $v0.
+		s32 m0 = 0;
+
+		if (status == 0)
+		{
+			ret = (CD_sync(m0, res) == CdlComplete);
+		}
+		else
+		{
+			ret = 0;
+		}
+	}
+	return ret;
+}

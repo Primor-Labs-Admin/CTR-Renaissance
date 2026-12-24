@@ -1,0 +1,3 @@
+# Arquivos de geradores que entram no JOGO (um por linha). tools/procview/build.sh --jogo regenera
+# source/renaissance/proc/ren_proc_registry.inc a partir desta lista. Só entra o que está estável.
+gen_teste.c

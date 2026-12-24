@@ -1,0 +1,19 @@
+until menu 0 200000
+wait 300
+tap START 8 150
+tap START 8 150
+tap CROSS 8 120
+shot s1
+tap CROSS 8 120
+shot s2
+tap CROSS 8 180
+shot s3
+wait 120
+shot s4
+wait 120
+shot s5
+tap RIGHT 8 120
+shot s6
+tap LEFT 8 150
+shot s7
+exit

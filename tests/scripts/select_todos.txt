@@ -1,0 +1,35 @@
+until menu 0 200000
+wait 300
+tap START 8 150
+tap START 8 150
+tap DOWN 8 40
+tap DOWN 8 40
+tap CROSS 8 100
+tap CROSS 8 100
+tap CROSS 8 100
+tap CROSS 8 120
+wait 70
+shot s0_crash
+tap RIGHT 8 40
+wait 70
+shot s1_cortex
+tap RIGHT 8 40
+wait 70
+shot s2_tiny
+tap RIGHT 8 40
+wait 70
+shot s3_coco
+tap DOWN 8 40
+wait 70
+shot s7_pura
+tap LEFT 8 40
+wait 70
+shot s6_polar
+tap LEFT 8 40
+wait 70
+shot s5_dingo
+tap LEFT 8 40
+wait 70
+shot s4_ngin
+wait 4
+exit

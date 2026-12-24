@@ -1,0 +1,643 @@
+static void DrawLevelOvr1P_ClearRenderedListForRole(struct DrawLevelOvr1PRenderList *renderList, int role)
+{
+	struct QuadBlock **renderedList = DrawLevelOvr1P_GetRenderedListForRole(renderList, role);
+
+	if (renderedList != NULL)
+	{
+		*renderedList = NULL;
+	}
+}
+
+static u32 DrawLevelOvr1P_SelectWaterDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask)
+{
+	u32 directMask = 0;
+
+	// NOTE(aalhendi): Retail 0x800a261c..0x800a2658 tests full color words at
+	// scratch vertex +0x8, then masks the two water GT3 direct bits through t2.
+	if ((DrawLevelOvr1P_GetProjectedColorWord(&projected[indices[0]]) | DrawLevelOvr1P_GetProjectedColorWord(&projected[indices[1]]) |
+	     DrawLevelOvr1P_GetProjectedColorWord(&projected[indices[2]])) != 0)
+	{
+		directMask |= DRAW_LEVEL_OVR1P_DIRECT_TRI_PRIMARY;
+	}
+
+	if ((DrawLevelOvr1P_GetProjectedColorWord(&projected[indices[1]]) | DrawLevelOvr1P_GetProjectedColorWord(&projected[indices[2]]) |
+	     DrawLevelOvr1P_GetProjectedColorWord(&projected[indices[3]])) != 0)
+	{
+		directMask |= DRAW_LEVEL_OVR1P_DIRECT_TRI_SECONDARY;
+	}
+
+	return directMask & allowedMask;
+}
+
+static u32 DrawLevelOvr1P_SelectAndStoreWaterDirectMask(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 allowedMask)
+{
+	u32 directMask = DrawLevelOvr1P_SelectWaterDirectMask(projected, indices, allowedMask);
+
+	DrawLevelOvr1P_Scratch()->directMask = directMask;
+	return directMask;
+}
+
+static int DrawLevelOvr1P_WaterListFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
+                                            u32 *inheritedOtEntry);
+static int DrawLevelOvr1P_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                u32 allowedMask, u32 *inheritedOtEntry);
+
+static int DrawLevelOvr1P_WaterFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
+                                        u32 *inheritedOtEntry, int isRendered)
+{
+	return isRendered ? DrawLevelOvr1P_WaterRenderedFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry)
+	                  : DrawLevelOvr1P_WaterListFaceGate(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry);
+}
+
+static int DrawLevelOvr1P_DispatchWaterWrapperSlot(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                   const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth, int slot,
+                                                   u32 *inheritedOtEntry, int isRendered)
+{
+	const struct DrawLevelGridWrapperSeq *seq = DrawLevelOvr1P_GetGridWrapperSeq(slot);
+	if (seq != NULL)
+	{
+		for (int step = 0; step < seq->count; step++)
+		{
+			if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, seq->steps[step].indices, faceIndex, depth, seq->steps[step].allowedMask,
+			                                  inheritedOtEntry, isRendered))
+			{
+				return 0;
+			}
+		}
+		return 1;
+	}
+
+	for (int face = 0; face < 4; face++)
+	{
+		DrawLevelOvr1P_SetGridFaceSlot(projected, face);
+		if (!DrawLevelOvr1P_WaterFaceGate(pb, primMem, block, projected, sDrawLevelOvr1PGridFaceIndices[face], face, depth, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+		                                  inheritedOtEntry, isRendered))
+		{
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+static const int *DrawLevelOvr1P_GetWaterLeafWrapperIndicesInRange(DrawLevelOvrRetailLabel handlerLabel, DrawLevelOvrRetailLabel baseLabel,
+                                                                   DrawLevelOvrRetailLabel endLabel, u32 stride)
+{
+	if ((handlerLabel < baseLabel) || (handlerLabel > endLabel))
+	{
+		return NULL;
+	}
+
+	u32 offset = handlerLabel - baseLabel;
+	if ((offset % stride) != 0)
+	{
+		return NULL;
+	}
+
+	u32 index = offset / stride;
+	if (index < 4)
+	{
+		return sDrawLevelOvr1PGridFaceIndices[index];
+	}
+
+	return sDrawLevelOvr1PGridExtraFaceIndices[index - 4];
+}
+
+static const int *DrawLevelOvr1P_GetWaterListLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
+{
+	// NOTE(aalhendi): Retail water-list leaf wrappers 0x800a22a4..0x800a2330
+	// are contiguous 0x14-byte labels selecting Face[0..3], then Extra[0..3].
+	return DrawLevelOvr1P_GetWaterLeafWrapperIndicesInRange(handlerLabel, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_LEAF_FACE0,
+	                                                        DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_LEAF_EXTRA3,
+	                                                        DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_STRIDE);
+}
+
+static int DrawLevelOvr1P_DispatchWaterListHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                          const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth,
+                                                          DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
+{
+	int slot = handlerSlot;
+	const int *leafIndices = DrawLevelOvr1P_GetWaterListLeafWrapperIndices(handlerLabel);
+
+	if (leafIndices != NULL)
+	{
+		return DrawLevelOvr1P_WaterListFaceGate(pb, primMem, block, projected, leafIndices, faceIndex, depth, allowedMask, inheritedOtEntry);
+	}
+
+	switch (handlerLabel)
+	{
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT0:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT0_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT0_ALIAS_B:
+		slot = 0;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT1:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT1_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT1_ALIAS_B:
+		slot = 1;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT2:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT2_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT2_ALIAS_B:
+		slot = 2;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT3:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT3_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT3_ALIAS_B:
+		slot = 3;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT4:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT4_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT4_ALIAS_B:
+		slot = 4;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT7:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT7_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT7_ALIAS_B:
+		slot = 7;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT9:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT9_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT9_ALIAS_B:
+		slot = 9;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT11:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT11_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT11_ALIAS_B:
+		slot = 11;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT5:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT5_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT5_ALIAS_B:
+		slot = 5;
+		break;
+	default:
+		break;
+	}
+
+	return DrawLevelOvr1P_DispatchWaterWrapperSlot(pb, primMem, block, projected, faceIndex, depth, slot, inheritedOtEntry, 0);
+}
+
+static int DrawLevelOvr1P_EmitWaterGT3(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                       const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int secondary, u32 *inheritedOtEntry,
+                                       int allowClip)
+{
+	int triIndices[3];
+
+	if (secondary)
+	{
+		// NOTE(aalhendi): Retail secondary water GT3 labels do `s3=s4; s4=s6`
+		// before falling through to the fixed-code GT3 terminal writer.
+		triIndices[0] = indices[1];
+		triIndices[1] = indices[3];
+		triIndices[2] = indices[2];
+	}
+	else
+	{
+		triIndices[0] = indices[0];
+		triIndices[1] = indices[1];
+		triIndices[2] = indices[2];
+	}
+
+	if (inheritedOtEntry == NULL)
+	{
+		return 1;
+	}
+
+	if (allowClip)
+	{
+		if (DrawLevelOvr1P_AreProjectedVerticesHalfNearSigned(projected, triIndices, 3))
+		{
+			return 1;
+		}
+
+		if (DrawLevelOvr1P_HasProjectedVertexNearSigned(projected, triIndices, 3))
+		{
+			return DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOtEntry(pb, projected, triIndices, 3, inheritedOtEntry);
+		}
+	}
+
+	return DrawLevelOvr1P_EmitPreparedProjectedTriRawCodeAtOtEntry(pb, primMem, block, projected, triIndices, NULL, inheritedOtEntry, 0x36);
+}
+
+static int DrawLevelOvr1P_EmitWaterGT4(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                       const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 *inheritedOtEntry, int allowClip)
+{
+	if (inheritedOtEntry == NULL)
+	{
+		return 1;
+	}
+
+	if (allowClip)
+	{
+		if (DrawLevelOvr1P_AreProjectedVerticesHalfNear(projected, indices, 4))
+		{
+			return 1;
+		}
+
+		if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
+		{
+			return DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOtEntry(pb, projected, indices, 4, inheritedOtEntry);
+		}
+	}
+
+	return DrawLevelOvr1P_EmitPreparedProjectedQuadRawCodeAtOtEntry(pb, primMem, block, projected, indices, NULL, inheritedOtEntry, 0x3e);
+}
+
+static int DrawLevelOvr1P_EmitWaterDirectTail(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
+                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, u32 *inheritedOtEntry, int allowClip)
+{
+	u32 directMask = DrawLevelOvr1P_Scratch()->directMask;
+	DrawLevelOvrRetailLabel handlerLabel = DrawLevelOvr1P_GetDirectHandlerAddress(directMask);
+
+	// NOTE(aalhendi): 227/228/229 water direct tables use shifted retail labels
+	// with the same packet ABI; alias them to the owned native writers.
+	switch (handlerLabel)
+	{
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_PRIMARY_226:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_PRIMARY_227:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_PRIMARY_228:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_PRIMARY_229:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_226:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_228:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_PRIMARY_229:
+		return DrawLevelOvr1P_EmitWaterGT3(pb, primMem, block, projected, indices, 0, inheritedOtEntry, allowClip);
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_226:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_227:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_228:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT3_SECOND_229:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_226:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_228:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT3_SECOND_229:
+		return DrawLevelOvr1P_EmitWaterGT3(pb, primMem, block, projected, indices, 1, inheritedOtEntry, allowClip);
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_226:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_227:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_228:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_DIRECT_GT4_229:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_226:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_228:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_DIRECT_GT4_229:
+		return DrawLevelOvr1P_EmitWaterGT4(pb, primMem, block, projected, indices, inheritedOtEntry, allowClip);
+	default:
+		return 1;
+	}
+}
+
+static int DrawLevelOvr1P_WaterListNearDispatch(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
+{
+	if (DrawLevelOvr1P_IsDeepestSubdivisionFrame(projected))
+	{
+		// NOTE(aalhendi): Retail 0x800a265c preserves the current t2 mask,
+		// and 0x800a2668 jumps directly to the direct table at 0x800a27b8
+		// when the recursion frame reaches scratch 0x324.
+		DrawLevelOvr1P_Scratch()->directMask = allowedMask;
+		return DrawLevelOvr1P_EmitWaterDirectTail(pb, primMem, block, projected, indices, inheritedOtEntry, 0);
+	}
+
+	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
+	// NOTE(aalhendi): Retail 0x800a272c..0x800a27a4 advances by 0xb8,
+	// builds five 0x800a24e8 midpoint pairs, then jumps through scratch 0x148.
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 0);
+
+	return DrawLevelOvr1P_DispatchWaterListHelperWrappers(pb, primMem, block, sub, faceIndex, depth + 1, handlerLabel, handlerSlot, allowedMask,
+	                                                      inheritedOtEntry);
+}
+
+static int DrawLevelOvr1P_WaterListFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth, u32 allowedMask,
+                                            u32 *inheritedOtEntry)
+{
+	// NOTE(aalhendi): Retail 0x800a25d0..0x800a27b8 owns the shared water-list
+	// face gate: packed rectangle reject, color-derived direct mask, top-frame
+	// OT inheritance, near-mask selection, and recursive child dispatch.
+	if (DrawLevelOvr1P_IsProjectedFaceOffscreen(pb, projected, indices))
+	{
+		return 1;
+	}
+
+	u32 directMask = DrawLevelOvr1P_SelectAndStoreWaterDirectMask(projected, indices, allowedMask);
+	if (directMask == 0)
+	{
+		return 1;
+	}
+
+	u32 *faceOtEntry = DrawLevelOvr1P_ResolveWaterInheritedOtEntry(pb, block, projected, indices, faceIndex, inheritedOtEntry);
+	u32 nearMask = DrawLevelOvr1P_GetProjectedWaterNearMask(projected, indices);
+	if (nearMask != 0)
+	{
+		DrawLevelOvrRetailLabel handlerLabel = DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_LIST);
+		int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);
+
+		return DrawLevelOvr1P_WaterListNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, handlerLabel, handlerSlot, directMask,
+		                                            faceOtEntry);
+	}
+
+	return DrawLevelOvr1P_EmitWaterDirectTail(pb, primMem, block, projected, indices, faceOtEntry, 0);
+}
+
+static void DrawLevelOvr1P_SeedWaterListState(void)
+{
+	const struct TextureLayout *waterEnvMap = (const struct TextureLayout *)(u32)DrawLevelOvr1P_Scratch()->waterEnvMapPtr32;
+
+	// NOTE(aalhendi): Retail 0x800a1e30 uses the global 1P retry list, not the
+	// current render-list field, before walking the water BSP list.
+	if (sDrawLevelOvr1P_ListHandlersSeedRenderedCursor)
+	{
+		DrawLevelOvr1P_SetRenderedListCursor(DrawLevelOvr1P_GetRenderedOverflowBase());
+	}
+	CTC2(0, 21);
+	CTC2(0, 22);
+	CTC2(0, 23);
+	DrawLevelOvr1P_Scratch()->uv.uv0.packed = CTR_ReadU32LE((const u8 *)waterEnvMap + 0);
+	DrawLevelOvr1P_Scratch()->uv.uv1.packed = CTR_ReadU32LE((const u8 *)waterEnvMap + 4);
+}
+
+static int DrawLevelOvr1P_EmitWaterListQuadBlockInner(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block);
+
+// NOTE(renaissance): water primitives are tagged for the HD shader (draw side only).
+static int DrawLevelOvr1P_EmitWaterListQuadBlock(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block)
+{
+	g_renPreciseClass = 1;
+	const int r = DrawLevelOvr1P_EmitWaterListQuadBlockInner(pb, primMem, mesh, block);
+	g_renPreciseClass = 0;
+	return r;
+}
+
+static int DrawLevelOvr1P_EmitWaterListQuadBlockInner(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh, struct QuadBlock *block)
+{
+	struct LevVertex *vertices = mesh->ptrVertexArray;
+	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
+
+	if (DrawLevelOvr1P_ProjectListGrid(vertices, block, projected, DRAW_LEVEL_OVR1P_PROJECTED_SOURCE_WATER_COLOR_LO_FLAGS, DRAW_LEVEL_OVR1P_GRID_SLOT_FACE))
+	{
+		DrawLevelOvr1P_AppendRenderedQuadBlock(block);
+		return 1;
+	}
+
+	DrawLevelOvr1P_ApplyWaterColorFades(projected);
+
+	return DrawLevelOvr1P_DispatchWaterListHelperWrappers(pb, primMem, block, projected, 0, 0, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_LIST_WRAPPER_SLOT5, 5,
+	                                                      DRAW_LEVEL_OVR1P_DIRECT_QUAD, NULL);
+}
+
+int DrawLevelOvr1P_DrawWaterBspList(struct VisMemBspListNode *slot, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem,
+                                    const int *visFaceList)
+{
+	DrawLevelOvr1P_SeedWaterListState();
+
+	while (slot != NULL)
+	{
+		struct BSP *bsp = slot->bsp;
+		struct QuadBlock *block = bsp->data.leaf.ptrQuadBlockArray;
+		s32 quadCount = bsp->data.leaf.numQuads;
+
+		DrawLevelOvr1P_Scratch()->quadCount = quadCount;
+		DrawLevelOvr1P_SeedFullDynamicVisibilityScratch(visFaceList, block);
+
+		while (quadCount > 0)
+		{
+			if (!DrawLevelOvr1P_HasBucketPrimReserve(primMem, DRAW_LEVEL_OVR1P_BUCKET_RESERVE_DEFAULT))
+			{
+				return 0;
+			}
+
+			if (DrawLevelOvr1P_ConsumeFullDynamicVisibilityBit())
+			{
+				Ren_SetCurrentBlock(block); // NOTE(renaissance): HD only reads it
+		if (!DrawLevelOvr1P_EmitWaterListQuadBlock(pb, primMem, mesh, block))
+				{
+					return 0;
+				}
+			}
+
+			block++;
+			quadCount--;
+			DrawLevelOvr1P_Scratch()->quadCount = quadCount;
+		}
+
+		slot = slot->next;
+	}
+
+	DrawLevelOvr1P_TerminateRenderedListCursor();
+	return 1;
+}
+
+static const int *DrawLevelOvr1P_GetWaterRenderedLeafWrapperIndices(DrawLevelOvrRetailLabel handlerLabel)
+{
+	static const struct
+	{
+		DrawLevelOvrRetailLabel baseLabel;
+		DrawLevelOvrRetailLabel endLabel;
+	} ranges[3] = {
+	    {DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE0, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA3},
+	    {DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE0_ALIAS_A, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA3_ALIAS_A},
+	    {DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_FACE0_ALIAS_B, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_EXTRA3_ALIAS_B},
+	};
+
+	for (int i = 0; i < 3; i++)
+	{
+		const int *indices = DrawLevelOvr1P_GetWaterLeafWrapperIndicesInRange(handlerLabel, ranges[i].baseLabel, ranges[i].endLabel,
+		                                                                      DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_LEAF_STRIDE);
+		if (indices != NULL)
+		{
+			return indices;
+		}
+	}
+
+	return NULL;
+}
+
+static int DrawLevelOvr1P_DispatchWaterRenderedHelperWrappers(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                              const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex, int depth,
+                                                              DrawLevelOvrRetailLabel handlerLabel, int handlerSlot, u32 allowedMask, u32 *inheritedOtEntry)
+{
+	const int *leafIndices = DrawLevelOvr1P_GetWaterRenderedLeafWrapperIndices(handlerLabel);
+	int slot;
+
+	(void)handlerSlot;
+
+	if (leafIndices != NULL)
+	{
+		return DrawLevelOvr1P_WaterRenderedFaceGate(pb, primMem, block, projected, leafIndices, faceIndex, depth, allowedMask, inheritedOtEntry);
+	}
+
+	switch (handlerLabel)
+	{
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT0:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT0_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT0_ALIAS_B:
+		slot = 0;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT1:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT1_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT1_ALIAS_B:
+		slot = 1;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT2:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT2_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT2_ALIAS_B:
+		slot = 2;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT3_ALIAS_B:
+		slot = 3;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT4:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT4_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT4_ALIAS_B:
+		slot = 4;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT7_ALIAS_B:
+		slot = 7;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT9:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT9_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT9_ALIAS_B:
+		slot = 9;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT11:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT11_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT11_ALIAS_B:
+		slot = 11;
+		break;
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5_ALIAS_A:
+	case DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5_ALIAS_B:
+		slot = 5;
+		break;
+	default:
+		return 1;
+	}
+
+	return DrawLevelOvr1P_DispatchWaterWrapperSlot(pb, primMem, block, projected, faceIndex, depth, slot, inheritedOtEntry, 1);
+}
+
+static int DrawLevelOvr1P_WaterRenderedNearDispatch(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                    const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                    u32 allowedMask, u32 *inheritedOtEntry)
+{
+	DrawLevelOvr1P_Scratch()->directMask = allowedMask;
+
+	if (DrawLevelOvr1P_IsDeepestSubdivisionFrame(projected))
+	{
+		return DrawLevelOvr1P_EmitWaterDirectTail(pb, primMem, block, projected, indices, inheritedOtEntry, 1);
+	}
+
+	u32 *faceOtEntry = DrawLevelOvr1P_ResolveWaterInheritedOtEntry(pb, block, projected, indices, faceIndex, inheritedOtEntry);
+	u32 nearMask = DrawLevelOvr1P_GetProjectedWaterNearMask(projected, indices);
+	if (nearMask == 0)
+	{
+		return DrawLevelOvr1P_EmitWaterDirectTail(pb, primMem, block, projected, indices, faceOtEntry, 1);
+	}
+
+	struct DrawLevelOvr1PScratchVertex *sub = DrawLevelOvr1P_GetSubdivisionFrame(depth);
+	// NOTE(aalhendi): Retail 0x800a31c0 builds the water 3x3 subdivision
+	// frame before jumping through the copied recursive-handler table.
+	DrawLevelOvr1P_BuildDynamicSubdivisionFrame(sub, projected, indices, 0, 1);
+
+	DrawLevelOvrRetailLabel handlerAddress = DrawLevelOvr1P_GetNearSubdivisionHandlerAddress(nearMask, DRAW_LEVEL_OVR1P_CLIP_BYTES_RENDERED);
+	int handlerSlot = DrawLevelOvr1P_GetNearSubdivisionTableSlot(nearMask);
+	return DrawLevelOvr1P_DispatchWaterRenderedHelperWrappers(pb, primMem, block, sub, faceIndex, depth + 1, handlerAddress, handlerSlot, allowedMask,
+	                                                          faceOtEntry);
+}
+
+static int DrawLevelOvr1P_WaterRenderedFaceGate(struct PushBuffer *pb, struct PrimMem *primMem, struct QuadBlock *block,
+                                                const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int faceIndex, int depth,
+                                                u32 allowedMask, u32 *inheritedOtEntry)
+{
+	if (DrawLevelOvr1P_AreProjectedVerticesHalfNear(projected, indices, 4))
+	{
+		return 1;
+	}
+
+	if (DrawLevelOvr1P_HasProjectedVertexNear(projected, indices, 4))
+	{
+		return DrawLevelOvr1P_WaterRenderedNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, allowedMask, inheritedOtEntry);
+	}
+
+	if (DrawLevelOvr1P_IsProjectedFaceOffscreen(pb, projected, indices))
+	{
+		return 1;
+	}
+
+	u32 directMask = DrawLevelOvr1P_SelectAndStoreWaterDirectMask(projected, indices, allowedMask);
+	if (directMask == 0)
+	{
+		return 1;
+	}
+
+	return DrawLevelOvr1P_WaterRenderedNearDispatch(pb, primMem, block, projected, indices, faceIndex, depth, directMask, inheritedOtEntry);
+}
+
+static int DrawLevelOvr1P_DrawRenderedWaterQuadBlockWithDefaultHandler(struct PushBuffer *pb, struct PrimMem *primMem, struct mesh_info *mesh,
+                                                                       struct QuadBlock *block, DrawLevelOvrRetailLabel defaultHandlerAddress)
+{
+	struct LevVertex *vertices = mesh->ptrVertexArray;
+	struct DrawLevelOvr1PScratchVertex *projected = DrawLevelOvr1P_GetScratchVertices();
+
+	DrawLevelOvr1P_ProjectRenderedGrid(vertices, block, projected, DRAW_LEVEL_OVR1P_PROJECTED_SOURCE_WATER_COLOR_LO_FLAGS, DRAW_LEVEL_OVR1P_GRID_SLOT_NONE);
+	DrawLevelOvr1P_ApplyWaterColorFades(projected);
+
+	// NOTE(aalhendi): Retail water-rendered helper dispatch enters the current
+	// overlay's default wrapper with no inherited GP/OT pointer.
+	return DrawLevelOvr1P_DispatchWaterRenderedHelperWrappers(pb, primMem, block, projected, 0, 0, defaultHandlerAddress, 5, DRAW_LEVEL_OVR1P_DIRECT_QUAD,
+	                                                          NULL);
+}
+
+static int DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandlerInner(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
+                                                           struct PrimMem *primMem, DrawLevelOvrRetailLabel defaultHandlerAddress);
+
+int DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
+                                                           struct PrimMem *primMem, DrawLevelOvrRetailLabel defaultHandlerAddress)
+{
+	g_renPreciseClass = 1;
+	const int r = DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandlerInner(renderedList, pb, mesh, primMem, defaultHandlerAddress);
+	g_renPreciseClass = 0;
+	return r;
+}
+
+static int DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandlerInner(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh,
+                                                           struct PrimMem *primMem, DrawLevelOvrRetailLabel defaultHandlerAddress)
+{
+	if (renderedList == NULL)
+	{
+		return 1;
+	}
+
+	while (1)
+	{
+		struct QuadBlock *block = *renderedList;
+
+		if (!DrawLevelOvr1P_HasBucketPrimReserve(primMem, DRAW_LEVEL_OVR1P_BUCKET_RESERVE_DEFAULT))
+		{
+			return 0;
+		}
+
+		if (block == NULL)
+		{
+			*CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_WATER_RENDERED_SENTINEL_OFFSET) = 0;
+			return 1;
+		}
+
+		Ren_SetCurrentBlock(block); // NOTE(renaissance): HD only reads it
+		if (!DrawLevelOvr1P_DrawRenderedWaterQuadBlockWithDefaultHandler(pb, primMem, mesh, block, defaultHandlerAddress))
+		{
+			return 0;
+		}
+
+		renderedList++;
+	}
+}
+
+static int DrawLevelOvr1P_DrawWaterRenderedList(struct QuadBlock **renderedList, struct PushBuffer *pb, struct mesh_info *mesh, struct PrimMem *primMem)
+{
+	return DrawLevelOvr1P_DrawWaterRenderedListWithDefaultHandler(renderedList, pb, mesh, primMem, DRAW_LEVEL_OVR_RETAIL_LABEL_WATER_RENDERED_WRAPPER_SLOT5);
+}

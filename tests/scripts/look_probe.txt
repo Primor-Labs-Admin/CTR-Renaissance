@@ -1,0 +1,32 @@
+until menu 0 200000
+wait 300
+tap START 8 150
+tap START 8 150
+tap DOWN 8 40
+tap DOWN 8 40
+tap CROSS 8 100
+tap CROSS 8 100
+tap CROSS 8 100
+tap CROSS 8 120
+tap CROSS 8 120
+tap CROSS 8 120
+tap CROSS 8 120
+until ingame 0 6000
+wait 60
+shot g1
+wait 120
+shot g2
+wait 120
+shot g3
+until go 0 3000
+shot g4
+autopilot on
+wait 240
+shot g5
+wait 300
+shot g6
+wait 400
+shot g7
+wait 400
+shot g8
+exit
