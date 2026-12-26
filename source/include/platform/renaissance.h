@@ -55,6 +55,7 @@ struct RenConfig
 	int hdParticles;
 	int hdInterface;
 	int cartoon;        // persisted: cartoon palette + cartoon shading for HD models
+	int fps60;          // persisted: a picture half way between two game steps (picture only)
 	int vsync;          // persisted: lock frame presentation to the display refresh (falls back to timer pacing)
 };
 
@@ -129,6 +130,9 @@ int Ren_TexPack_Lookup(int rawTpage, int clut, const u8 *const *uv, int n, float
 void Ren_Flag_Points(int column, int row, const unsigned int *packedXy); // three vertices just projected
 void Ren_Flag_Quad(int column, int row, const void *xyAddr);
 void Ren_Flag_End(void);
+// The unused colour bytes of the packet say "checkered flag": ParsePrimitive never narrows it as HUD in widescreen.
+#define Ren_Flag_Mark(poly)     ((poly)->pad1 = 0xF1, (poly)->pad2 = 0xA6)
+#define Ren_Flag_IsMarked(poly) (((poly)->code & 0xFC) == 0x38 && (poly)->pad1 == 0xF1 && (poly)->pad2 == 0xA6)
 void Ren_Precise_Xy(unsigned int packedSxy, float *x, float *y);
 int Ren_Round_Begin(void); // the game's own models, rounded (renaissance/ren_round.c)
 void Ren_Round_Triangle(const unsigned int *xy, const unsigned int *z, int flip, const void *prim, unsigned int sxy);
@@ -156,6 +160,8 @@ void Ren_Ui_MenuRow(void *menu, const char *text, int gameY, int gameH, int sele
 void Ren_Ui_MenuBox(void *menu, int gx, int gy, int gw, int gh, int small);
 int Ren_Ui_Panel(int gx, int gy, int gw, int gh, u32 *ot);
 int Ren_Ui_Backdrop(u32 *ot);
+void Ren_Ui_StageBackdrop(void *otSlot);
+int Ren_Ui_StageHides(const char *model);
 u32 Ren_Ui_FlagColor(int shade, int dark);
 void Ren_Ui_Footer(void);
 void Ren_Ui_PauseCapture(void);
@@ -172,11 +178,48 @@ struct InstDrawPerPlayer;
 int Ren_Cage_Stage(float *zNear, float *zFar); // opening (space, no clouds)
 int Ren_Cage_TriangleHidden(const struct InstDrawPerPlayer *idpp, int tri);
 void Ren_Splash_Cover(void);   // after any other picture: covers the old text while the crate loads
+// HD race interface, 1 player (renaissance/ren_hud.c): the game's functions still run, their packets are dropped
+struct UIMap;
+int Ren_Hud_Active(void);
+void Ren_Hud_Begin(void);
+void Ren_Hud_End(void);
+void Ren_Hud_MuteBegin(void);
+void Ren_Hud_MuteEnd(void);
+void Ren_Hud_Player(const struct Driver *d);
+void Ren_Hud_Clock(const struct Driver *d);
+int Ren_Hud_RankRow(int row, int finished);
+int Ren_Hud_MapMarks(const struct UIMap *map);
+int Ren_Hud_RankFace(int driver, int x, int y); // driver -1 = warp ball
+int Ren_Hud_Text(const char *str, int len, int x, int y, int font, int flags);
+void Ren_Hud_LimitClock(int left, int middle);
+int Ren_Hud_Item(const struct Driver *d, int iconID, int count);
+int Ren_Hud_Fly(const struct Driver *d, int x, int y, int left);
+void Ren_Hud_Lock(int player, int x, int y, int dist, int ball, int white);
+void Ren_Hud_HeadArrow(int player, int x, int y, int half, int team);
+int Ren_Hud_Lights(int red1, int red2, int red3, int green, int y);
+int Ren_Hud_FinalLap(int player, int left);
+void Ren_Hud_Map(const struct Icon *top, const struct Icon *bottom, int x, int y);
+void Ren_Hud_HubCounters(int relicX, int keyX, int trophyX, int gameY);
+void Ren_Hud_Meter(const struct Driver *d);
+int Ren_Hud_HidesModel(const struct Instance *inst);
+void Ren_Hud_ShineBegin(const struct Driver *d); // the old shine behind the fruit and the item
+void Ren_Hud_ShineEnd(const struct Driver *d);
 void Ren_Ui_Hint(void);        // A / B reminder of the open menu
 
 // menus: A (cross) confirms, B (circle) goes back; Enter and Backspace on the keyboard
 unsigned int Ren_Input_MenuPad(int player, unsigned int tapped);
 void Ren_Lang_Install(char ***strings, int count);
+// 60 pictures per second (ren_quadros.c)
+struct RenItem;
+void Ren_Mid_NoteCamera(const void *pb, const struct RenItem *item, int x, int y);
+const struct RenItem *Ren_Mid_Item(const struct RenItem *item);
+int Ren_Mid_Begin(void);
+void Ren_Mid_End(void);
+void Ren_Mid_StepDone(void);
+unsigned Ren_Mid_Step(void);
+int Ren_Mid_Drawing(void);
+void Ren_Mid_Uniforms(const int *loc);
+void Platform_DrawStep(void *ot, void *drawEnv);
 enum
 {
 	LNG_REN_EXIT_GAME = 0x300,
@@ -194,6 +237,9 @@ void Ren_Menu_Action(int action);
 void Ren_Menu_Draw(int fbo);
 
 // widescreen (presentation only)
+void Ren_TextSpan_Reset(const void *start, const void *end); // the drawing memory [start, end) is about to be reused
+void Ren_TextSpan_Add(const void *start, const void *end, int x0, int x1); // one line of text, from x0 to x1
+int Ren_TextSpan_Edge(const void *prim); // -1 not text, 0 left edge, 1 centre, 2 right edge
 int Ren_Game_HudToEdges(void); // 1 player, racing, not paused: the HUD uses the whole width
 extern int g_renFirstRun; // no renaissance.ini yet
 float Ren_WideFactor(void); // horizontal squeeze of the 4:3 picture: 1 = off, 0.75 = 16:9
@@ -211,6 +257,19 @@ void Ren_Game_ExhaustEmitted(struct Particle *p, struct Instance *inst, int posX
 int Ren_Game_ParticleDrawOffset(const struct Particle *p, int *dx, int *dy, int *dz);
 int Ren_Game_InstanceDrawOffset(struct Instance *inst, int *dx, int *dy, int *dz);
 void Ren_Game_FrameBegin(void);
+// the secret driver (renaissance/ren_capivara.c)
+#define REN_CAPI_UNLOCK_BIT 62 // of gameSave.progress.unlocks; the game stops at 36
+int Ren_Capivara_Active(void);
+void Ren_Capivara_Choose(void);
+int Ren_Capivara_OwnsIcon(int icon);
+int Ren_Capivara_MenuIcon(int icon);
+void Ren_Capivara_FrameUpdate(void);
+// his own voice (renaissance/ren_voz.c)
+void Ren_Voice_Mix(int *left, int *right);
+int Ren_Voice_Yell(int characterID, int kind);
+int Ren_Voice_Line(int characterID, int voiceID);
+void Ren_Voice_FrameUpdate(void);
+void Ren_Game_PrepareDrivers(void); // loads the HD drivers of the coming race
 int Ren_Game_RecordLevel(void); // -1 outside a preview recording
 void Ren_RegisterGpuLinks(void);
 

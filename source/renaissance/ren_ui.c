@@ -832,6 +832,73 @@ internal void Ren_Ui_DrawShot(float time)
 	glActiveTexture(GL_TEXTURE0);
 }
 
+// The opening's crate scene: sunburst, waving chequered bands, drifting lights and a warm heart behind the crate.
+internal void Ren_Ui_DrawStage(float time, float aspect)
+{
+	local_persist GLuint prog;
+	local_persist const char *vs = "#version 330 core\nout vec2 vUv; void main(){ vec2 c = vec2((gl_VertexID & 1) * 2, (gl_VertexID >> 1) * 2); vUv = c; gl_Position = vec4(c * 2.0 - 1.0, 0.0, 1.0); }\n";
+	local_persist const char *fs =
+	    "#version 330 core\nin vec2 vUv; out vec4 o; uniform float uTime, uAspect;\n"
+	    "float h1(float n){ return fract(sin(n * 91.345) * 47453.545); }\n"
+	    "vec4 band(vec2 p, float base, float slope, float width, float phase){\n"
+	    "  float w = 0.055 * sin(p.x * 2.1 + uTime * 0.55 + phase) + 0.025 * sin(p.x * 4.7 - uTime * 0.8 + phase * 2.0);\n"
+	    "  float y = (p.y - base - slope * p.x - w) / width; float e = fwidth(y) * 1.2;\n"
+	    "  float in_ = smoothstep(0.0, e, y) * smoothstep(0.0, e, 1.0 - y);\n"
+	    "  vec2 c = vec2((p.x + uTime * 0.045) / (width * 0.25), y * 4.0); vec2 f = abs(fract(c) - 0.5); vec2 d = fwidth(c);\n"
+	    "  float k = mod(floor(c.x) + floor(c.y), 2.0);\n"
+	    "  float lit = 0.72 + 0.42 * cos(p.x * 2.1 + uTime * 0.55 + phase);\n"
+	    "  vec3 col = mix(vec3(0.012, 0.075, 0.24), vec3(0.10, 0.50, 0.93), k) * lit;\n"
+	    "  float trim = 1.0 - smoothstep(0.035, 0.035 + e, min(y, 1.0 - y)); col = mix(col, vec3(1.0, 0.50, 0.06), trim * 0.95);\n"
+	    "  return vec4(col, in_); }\n"
+	    "void main(){\n"
+	    "  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0); float r = length(p - vec2(0.0, 0.02)), a = atan(p.y - 0.02, p.x);\n"
+	    "  vec3 c = mix(vec3(0.045, 0.36, 0.80), vec3(0.010, 0.045, 0.17), smoothstep(0.05, 1.0, r));\n"
+	    "  float s = sin(a * 14.0 + uTime * 0.16); float e = fwidth(a * 14.0) * 1.2; e = min(e, 0.6);\n"
+	    "  float ray = smoothstep(-e, e, s) * smoothstep(0.04, 0.30, r); c += vec3(0.03, 0.17, 0.33) * ray * (1.0 - smoothstep(0.35, 1.05, r));\n"
+	    "  vec2 g = vec2(p.x + p.y, p.x - p.y) * 27.0; float dot_ = length(fract(g) - 0.5); float size = 0.40 * smoothstep(0.35, 1.05, r);\n"
+	    "  c += vec3(0.02, 0.15, 0.32) * (1.0 - smoothstep(size, size + 0.10, dot_)) * step(0.02, size);\n"
+	    "  vec4 b = band(p, 0.30, 0.16, 0.17, 0.0); c = mix(c * (1.0 - 0.35 * smoothstep(0.0, 1.0, b.a)), b.rgb, b.a);\n"
+	    "  b = band(p, -0.50, -0.13, 0.17, 2.4); c = mix(c, b.rgb, b.a);\n"
+	    "  c += vec3(1.0, 0.45, 0.10) * 0.55 * exp(-r * r * 9.0) + vec3(1.0, 0.75, 0.35) * 0.18 * exp(-r * r * 42.0);\n"
+	    "  for (int i = 0; i < 26; i++) { float k = float(i); float sp = 0.03 + 0.06 * h1(k + 3.1); float y = fract(h1(k) + uTime * sp) * 1.3 - 0.65;\n"
+	    "    vec2 q = vec2((h1(k + 7.7) - 0.5) * uAspect * 1.1 + 0.05 * sin(uTime * 0.7 + k), y); float R = 0.006 + 0.034 * pow(h1(k + 1.9), 3.0);\n"
+	    "    float d = length(p - q) / R; float f = (1.0 - smoothstep(0.80, 1.0, d)) * (0.55 + 0.45 * smoothstep(0.4, 0.95, d));\n"
+	    "    c += mix(vec3(1.0, 0.55, 0.12), vec3(0.25, 0.75, 1.0), step(0.45, h1(k + 5.5))) * f * (0.10 + 0.30 * (1.0 - R / 0.04)); }\n"
+	    "  c *= 1.0 - 0.45 * smoothstep(0.55, 1.15, r);\n"
+	    "  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;\n"
+	    "  o = vec4(c, 1.0); }\n";
+	if (prog == 0)
+	{
+		prog = Ren_Hd_Compile(vs, fs);
+	}
+	if (prog == 0)
+	{
+		return;
+	}
+	glDisable(GL_BLEND);
+	glUseProgram(prog);
+	glUniform1f(glGetUniformLocation(prog, "uTime"), time);
+	glUniform1f(glGetUniformLocation(prog, "uAspect"), aspect);
+	glBindVertexArray(s_rsel.vao);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
+	glEnable(GL_BLEND);
+}
+
+// Queues it right after the sky of the crate scene.
+void Ren_Ui_StageBackdrop(void *otSlot)
+{
+	if (Ren_Ui_Active() && GAME_TRACKER->levelID == NAUGHTY_DOG_CRATE)
+	{
+		Ren_Select_Queue(REN_UI_STAGE, (int)s_renGameFrame, (u32 *)otSlot);
+	}
+}
+
+// The tunnel of ones and zeros of 1999 goes with the old sky.
+int Ren_Ui_StageHides(const char *model)
+{
+	return Ren_Ui_Active() && GAME_TRACKER->levelID == NAUGHTY_DOG_CRATE && strncmp(model, "ndi_box_code", 12) == 0;
+}
+
 internal void Ren_Ui_Draw(const struct RenItem *item)
 {
 	const int frame = (item->kind == REN_UI_PANEL) ? item->set / REN_UI_PANELS : item->set;
@@ -859,6 +926,10 @@ internal void Ren_Ui_Draw(const struct RenItem *item)
 		if (item->kind == REN_UI_PAUSE)
 		{
 			Ren_Ui_DrawShot(f->time);
+		}
+		else if (item->kind == REN_UI_STAGE)
+		{
+			Ren_Ui_DrawStage((float)(item->set % 216000) / 30.0f, tw / th);
 		}
 		else if (item->kind == REN_UI_BACKDROP)
 		{

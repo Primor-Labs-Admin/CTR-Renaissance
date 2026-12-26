@@ -231,6 +231,9 @@ void UI_TrackerSelf(struct Driver *driver)
 		}
 		else
 			trackerDistance = trackerDist[driverID];
+#ifdef CTR_NATIVE
+		Ren_Hud_Lock(driverID, projection.screen[0], projection.screen[1], (warpballDist < UI_TRACKER_WARPBALL_DRAW_DIST_MAX) ? trackerDistance : 60, trackerType[driverID] == UI_TRACKER_TYPE_WARPBALL, bgColor == UI_TRACKER_BG_WHITE);
+#endif
 		if (warpballDist < UI_TRACKER_WARPBALL_DRAW_DIST_MAX)
 		{
 			s16 *typeBase = trackerType;

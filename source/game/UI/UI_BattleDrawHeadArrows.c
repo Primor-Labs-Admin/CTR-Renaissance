@@ -134,6 +134,9 @@ void UI_BattleDrawHeadArrows(struct Driver *driver)
 		arrow->g3.y1 = screenXY[1] - UI_BATTLE_HEAD_ARROW_TIP_Y_OFFSET;
 		arrow->g3.x0 = projection.screen[0] - halfWidth;
 		arrow->g3.y0 = screenXY[1] - halfHeight;
+#ifdef CTR_NATIVE
+		Ren_Hud_HeadArrow(playerID, projection.screen[0], arrow->g3.y1, halfWidth, team);
+#endif
 		setlen(arrow, 8);
 		arrow->g3.code = UI_BATTLE_HEAD_ARROW_POLY_G3_CODE;
 		arrow->tpage = UI_BATTLE_HEAD_ARROW_DRAW_MODE;

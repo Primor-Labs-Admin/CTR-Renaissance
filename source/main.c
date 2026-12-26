@@ -66,7 +66,9 @@
 #include "renaissance/ren_core.c"
 #include "renaissance/ren_math.h"
 #include "renaissance/ren_model.c"
+#include "renaissance/ren_pose.c"
 #include "renaissance/ren_hd.c"
+#include "renaissance/ren_quadros.c"
 #include "renaissance/ren_texpack.c"
 #include "renaissance/ren_round.c"
 #include "renaissance/ren_collide.c"
@@ -74,9 +76,13 @@
 #include "renaissance/ren_world.c"
 #include "renaissance/ren_game.c"
 #include "renaissance/ren_cage.c"
+#include "renaissance/ren_torcida.c"
+#include "renaissance/ren_acoplado.c"
 #include "renaissance/ren_menu.c"
 #include "renaissance/ren_select.c"
+#include "renaissance/ren_voz.c"
 #include "renaissance/ren_ui.c"
+#include "renaissance/ren_hud.c"
 
 #ifndef CC
 #if defined(__GNUC__)

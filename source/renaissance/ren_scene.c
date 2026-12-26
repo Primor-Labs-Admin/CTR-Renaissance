@@ -911,6 +911,8 @@ void Ren_Scene_QueueViewport(void *pushBuffer, void *otSlot)
 	}
 	item = Ren_Hd_AllocItem(&index);
 	memset(item, 0, sizeof(*item));
+	item->step = Ren_Mid_Step();
+	item->link = (u32)pb;
 	item->kind = REN_SCENE_VIEW;
 	for (int row = 0; row < 3; row++)
 	{
@@ -944,6 +946,7 @@ void Ren_Scene_QueueViewport(void *pushBuffer, void *otSlot)
 	item->projH = (float)pb->distanceToScreen_PREV;
 	item->rectW = pb->rect.w;
 	item->rectH = pb->rect.h;
+	Ren_Mid_NoteCamera(pb, item, pb->rect.x, pb->rect.y);
 	if (getenv("REN_CAMLOG") != NULL)
 	{
 		REN_LOG("camlog t=%.3f H=%.1f rect=%d,%d pos=%.0f,%.0f,%.0f v=%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n", g_renEnvTime, item->projH, item->rectW, item->rectH, item->camPos[0],

@@ -26,6 +26,7 @@ enum
 	REN_MROW_ASPECT,
 	REN_MROW_RESOLUTION,
 	REN_MROW_FULLSCREEN,
+	REN_MROW_FPS,
 	REN_MROW_VSYNC,
 	REN_MROW_CLOSE,
 	REN_MROW_COUNT,
@@ -350,6 +351,9 @@ internal void Ren_Menu_Change(int row, int dir)
 		g_ren.fullscreen = !Ren_Menu_CurrentFullscreen();
 		Platform_ApplyWindowMode((g_ren.windowW > 0) ? g_ren.windowW : 1280, (g_ren.windowH > 0) ? g_ren.windowH : 720, g_ren.fullscreen);
 		break;
+	case REN_MROW_FPS:
+		g_ren.fps60 = !g_ren.fps60;
+		break;
 	case REN_MROW_VSYNC:
 		g_ren.vsync = !g_ren.vsync;
 		break;
@@ -566,6 +570,9 @@ internal void Ren_Menu_RowValue(int row, char *out, size_t size, int *enabledArr
 	case REN_MROW_FULLSCREEN:
 		snprintf(out, size, "%s", Ren_Menu_CurrentFullscreen() ? "Sim" : "Não");
 		break;
+	case REN_MROW_FPS:
+		snprintf(out, size, "%s", g_ren.fps60 ? "60" : "30  (original)");
+		break;
 	case REN_MROW_VSYNC:
 		snprintf(out, size, "%s", g_ren.vsync ? "Ligada" : "Desligada");
 		break;
@@ -579,7 +586,7 @@ internal void Ren_Menu_RowValue(int row, char *out, size_t size, int *enabledArr
 // Draws the menu over the picture already presented into `fbo` (window pixels).
 void Ren_Menu_Draw(int fbo)
 {
-	local_persist const char *const labels[REN_MROW_COUNT] = {"Gráficos", "Proporção", "Resolução", "Tela cheia", "Sincronia vertical", "Fechar"};
+	local_persist const char *const labels[REN_MROW_COUNT] = {"Gráficos", "Proporção", "Resolução", "Tela cheia", "Imagens por segundo", "Sincronia vertical", "Fechar"};
 	const float W = (float)g_windowWidth, H = (float)g_windowHeight;
 	float s, panelW, panelH, px, py, rowH, y, ease;
 

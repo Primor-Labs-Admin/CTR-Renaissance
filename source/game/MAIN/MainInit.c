@@ -319,6 +319,9 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 		// copy InstDef to InstancePool
 		INSTANCE_LevInitAll(MAININIT_LEVEL(gGT, lev1)->ptrInstDefs, MAININIT_LEVEL(gGT, lev1)->numInstances);
 
+#ifdef CTR_NATIVE
+		Ren_Game_PrepareDrivers();
+#endif
 		// Debug_ToggleNormalSpawn == normal spawn
 		if (GAME_TRACKER->Debug_ToggleNormalSpawn != 0)
 		{

@@ -648,6 +648,7 @@ static __inline__ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Le
 		g_renSkyBegin = renSkyBegin;
 		g_renSkyEnd = gGT->backBuffer->primMem.cursor;
 		Ren_Scene_QueueViewport(pushBuffer, &gGT->pushBuffer[0].ptrOT[0x3fe]); // HD scenery right after the sky
+		Ren_Ui_StageBackdrop(&gGT->pushBuffer[0].ptrOT[0x3fe]);
 #endif
 
 		return;
@@ -741,6 +742,12 @@ static __inline__ void MainFrame_WindowBoxLines(struct GameTracker *gGT, RECT *r
 	{
 		return;
 	}
+#ifdef CTR_NATIVE
+	if (Ren_Hud_Active()) // drawn by the HD interface
+	{
+		return;
+	}
+#endif
 
 	for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
 	{
@@ -978,7 +985,11 @@ static __inline__ void RenderSubmit(struct GameTracker *gGT)
 
 	ot = &gGT->pushBuffer[0].ptrOT[0x3ff];
 
+#ifdef CTR_NATIVE
+	Platform_DrawStep(ot, &gGT->backBuffer->drawEnv);
+#else
 	DrawOTag(ot);
+#endif
 
 	gGT->frameTimer_notPaused = gGT->frameTimer_VsyncCallback;
 
@@ -1073,6 +1084,13 @@ DrawFinalLap:
 		if ((s16)finalLapTextTimer[i] == 0)
 			continue;
 
+#ifdef CTR_NATIVE
+		if (Ren_Hud_FinalLap(i, (s16)finalLapTextTimer[i]))
+		{
+			finalLapTextTimer[i]--;
+			continue;
+		}
+#endif
 		timerBits = finalLapTextTimer[i];
 		textTimer = (s16)(90 - (s32)timerBits);
 
@@ -1215,6 +1233,9 @@ DrawFinalLap:
 
 		if (((GAME_TRACKER->hudFlags & HUD_FLAG_RACE_HUD) != 0) && (GAME_TRACKER->numPlyrCurrGame > 1))
 		{
+#ifdef CTR_NATIVE
+			if (!Ren_Hud_Active()) // the HD interface has its own fruit
+#endif
 			UI_RenderFrame_Wumpa3D_2P3P4P(gGT);
 		}
 

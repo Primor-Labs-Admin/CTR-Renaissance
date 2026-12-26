@@ -105,3 +105,10 @@ conjuntos, áudio (não há verificação automática), outras pistas além de C
 - Dentro do pacote, 1280x720 widescreen: corrida, pausa, volta da pausa e fim de corrida, em HD e Clássico. Pausa também em 21:9 e 4:3.
 - Vistas em folha: prévias das 18 corridas e arenas 18–22 e 24. Não vista: prévia da arena 23 regravada.
 - Não visto: telas de copa e aventura; som de ouvido; 3–4 jogadores.
+
+## 25/12 — Poses originais
+- Distância média HD x clássico, antes -> depois (unidades do modelo clássico): corrida ombro 27,2 -> 8,1, cotovelo 24,5 -> 10,2,
+  mão 13,7 -> 10,8; pódio ombro 50,0 -> 0,0, cotovelo 62,1 -> 2,2, mão 70,8 -> 4,1, cabeça 39,8 -> 3,5; garagem ombro 49,3 -> 0,0,
+  cotovelo 63,2 -> 3,6, mão 86,3 -> 3,8, cabeça 43,6 -> 3,8. O ombro é a âncora do ajuste em pé, por isso dá zero.
+- Equivalência Clássico x HD: idêntica nos 5 cenários (5.182, 5.206, 3.743, 6.046 e 21.500 quadros).
+- Desempenho 1080p, pares sem/com poses: 14,6/14,1 ms e 9,2/9,1 ms. A máquina estava em uso; os valores absolutos oscilam (até 17,4 ms).

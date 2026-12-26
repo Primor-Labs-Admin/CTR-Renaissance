@@ -47,7 +47,8 @@ lab = cv2.cvtColor(srgb.astype(np.float32), cv2.COLOR_BGR2Lab)
 L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
 C = np.sqrt(a * a + b * b)
 # croma: ganho forte e global, com joelho para não estourar o que já é vivo; neutros (cinza, preto, branco) ficam neutros
-gainc = 1.85 if not is_kart else 2.0
+CROMA = {"papu": 1.30, "tropy": 1.35, "capivara": 1.40, "pinstripe": 1.45, "joe": 1.60}  # peles e cobres que ficariam laranja demais
+gainc = CROMA.get(ident, 1.85) if not is_kart else 2.0
 Cn = C * gainc
 Cn = np.where(Cn > 88.0, 88.0 + (Cn - 88.0) * 0.4, Cn)
 boost = np.where(C > 1e-3, Cn / np.maximum(C, 1e-3), 1.0) * np.clip(C / 5.0, 0, 1) + (1 - np.clip(C / 5.0, 0, 1))

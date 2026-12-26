@@ -648,6 +648,7 @@ int Ren_TexPack_LookupIcon(int rawTpage, int clut, const u8 *const *uv, float *m
 	struct RenIconEntry *e = NULL;
 	u64 key;
 	u32 slot;
+	int secret = 0;
 
 	if (!Ren_HdActive() || !g_ren.hdTextures)
 	{
@@ -671,6 +672,7 @@ int Ren_TexPack_LookupIcon(int rawTpage, int clut, const u8 *const *uv, float *m
 			y0 = ic->texLayout.v0;
 			x1 = ic->texLayout.u1;
 			y1 = ic->texLayout.v2;
+			secret = Ren_Capivara_OwnsIcon(id);
 			break;
 		}
 	}
@@ -686,7 +688,7 @@ int Ren_TexPack_LookupIcon(int rawTpage, int clut, const u8 *const *uv, float *m
 		return 0;
 	}
 	clut = (fmt == 2) ? 0 : (clut & 0xffff);
-	key = ((u64)page | ((u64)fmt << 5) | ((u64)clut << 8) | ((u64)x0 << 24) | ((u64)y0 << 32) | ((u64)w << 40) | ((u64)h << 48)) + 1u;
+	key = ((u64)page | ((u64)fmt << 5) | ((u64)clut << 8) | ((u64)x0 << 24) | ((u64)y0 << 32) | ((u64)w << 40) | ((u64)h << 48) | ((u64)secret << 60)) + 1u;
 	slot = (u32)((key * 0x9E3779B97F4A7C15ull) >> 53);
 	for (int probe = 0; probe < 16 && e == NULL; probe++, slot = (slot + 1) & (REN_ICON_SLOTS - 1))
 	{
@@ -714,6 +716,10 @@ int Ren_TexPack_LookupIcon(int rawTpage, int clut, const u8 *const *uv, float *m
 			e->img.w = w;
 			e->img.h = h;
 			snprintf(rel, sizeof(rel), "icones/%016llx.png", (unsigned long long)hash);
+			if (secret)
+			{
+				snprintf(rel, sizeof(rel), "icones/capivara.png");
+			}
 			Ren_Hd_AssetPath(e->img.path, sizeof(e->img.path), rel);
 			e->img.state = Ren_Hd_FileExists(e->img.path) ? 0 : -1;
 		}

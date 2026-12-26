@@ -1095,6 +1095,12 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	{
 		iconPerPlayer[playerIndex] = mm_characterMenuID[g_characterIDs[playerIndex]];
 	}
+#ifdef CTR_NATIVE
+	if (Ren_Select_Active())
+	{
+		iconPerPlayer[0] = (s16)Ren_Capivara_MenuIcon(iconPerPlayer[0]);
+	}
+#endif
 
 	switch (mm_characterSelectMenuState)
 	{

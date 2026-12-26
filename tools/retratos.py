@@ -5,7 +5,8 @@ from mathutils import Vector
 A = sys.argv[sys.argv.index("--") + 1:]
 root, out = A[0], A[1]
 # yaw (graus) da câmera, escala extra do quadro
-WHO = {"crash": (28, 1.0), "cortex": (-24, 1.0), "tiny": (-26, 1.0), "coco": (24, 1.0), "ngin": (-24, 1.0), "dingo": (28, 1.0), "polar": (24, 1.0), "pura": (-20, 1.0)}
+WHO = {"crash": (28, 1.0), "cortex": (-24, 1.0), "tiny": (-26, 1.0), "coco": (24, 1.0), "ngin": (-24, 1.0), "dingo": (28, 1.0), "polar": (24, 1.0), "pura": (-20, 1.0),
+       "pinstripe": (26, 1.0), "papu": (-22, 1.0), "roo": (24, 1.0), "joe": (-48, 1.35), "tropy": (-22, 1.0), "penta": (22, 1.0), "fake": (-28, 1.0), "capivara": (24, 1.0)}
 for name in (A[2:] or WHO):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(root, name, "runtime", name + "_lod0.glb"))

@@ -169,6 +169,9 @@ void UI_DrawRankedDrivers(void)
 
 				// draw rank number: '1', '2', '3', '4'
 				rankText[0] = (char)driverIndex + '1';
+#ifdef CTR_NATIVE
+				if (!Ren_Hud_RankRow(driverIndex, finishedCount))
+#endif
 				DecalFont_DrawLine(rankText, UI_RANK_TEXT_X, rankTextY >> 0x10, FONT_SMALL, txtColor);
 
 				// Advance to the next rank line.
@@ -214,6 +217,9 @@ void UI_DrawRankedDrivers(void)
 					CTR_PSX_ORDER_VALUES(desBase, des);
 					// NOTE(aalhendi): Lerp writes both coordinates before either is read.
 					UI_Lerp2D_Angular(&draw.iconPos, *curr, *des, *transitionTimer);
+#ifdef CTR_NATIVE
+					Ren_Hud_RankFace(driverIndex, draw.iconPos.x, draw.iconPos.y);
+#endif
 					{
 						s16 *characterSlot = (s16 *)((u8 *)g_characterIDs + rankByteOffset);
 						register struct MetaDataCHAR *metadata CTR_PSX_REGISTER("$14");
@@ -238,6 +244,9 @@ void UI_DrawRankedDrivers(void)
 					s32 iconX = UI_RANK_ICON_X;
 					CTR_PSX_KEEP_VALUE_RELAXED(iconX);
 					CTR_PSX_ORDER_VALUES(characterSlot, iconX);
+#ifdef CTR_NATIVE
+					Ren_Hud_RankFace(driverIndex, iconX, desiredRank * UI_RANK_TEXT_SLOT_HEIGHT + UI_RANK_ICON_BASE_Y);
+#endif
 					metadata = MetaDataCharacters;
 					UI_DrawDriverIcon(GAME_TRACKER->ptrIcons[metadata[*characterSlot].iconID], iconX,
 					                  desiredRank * UI_RANK_TEXT_SLOT_HEIGHT + UI_RANK_ICON_BASE_Y, &GAME_TRACKER->backBuffer->primMem,
@@ -345,6 +354,9 @@ void UI_DrawRankedDrivers(void)
 				CTR_PSX_ORDER_VALUES(iconY, iconX);
 				characterID = *(s16 *)((u8 *)g_characterIDs + characterByteOffset);
 				characterByteOffset += sizeof(s16);
+#ifdef CTR_NATIVE
+				Ren_Hud_RankFace(driverIndex, iconX, iconY);
+#endif
 				CTR_PSX_OBSERVE_MEMORY(draw.color);
 				{
 					struct GameTracker *drawTracker;
@@ -437,6 +449,9 @@ void UI_DrawRankedDrivers(void)
 			trackScreenUnit = trackLength / UI_RANK_TRACK_SCREEN_DIVISOR;
 			posX = (s16)(remainingProgress / trackScreenUnit) + UI_RANK_TRACK_ICON_POS_X_OFFSET;
 			posY = UI_RANK_TRACK_ICON_POS_Y;
+#ifdef CTR_NATIVE
+			Ren_Hud_RankFace(-1, posX, posY);
+#endif
 
 			DecalHUD_DrawWeapon(
 			    // warpball icon

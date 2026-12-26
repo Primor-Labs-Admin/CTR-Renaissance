@@ -6,13 +6,17 @@
 import sys, os, re, glob, subprocess, tempfile, shutil
 import numpy as np, cv2
 dump, rend, out = sys.argv[1:4]
+SO_RETRATOS = "--retratos" in sys.argv  # só troca os retratos; o resto da pasta fica como está
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WHO = {32: "crash", 33: "cortex", 34: "tiny", 35: "coco", 36: "ngin", 37: "dingo", 38: "polar", 39: "pura"}
+WHO = {32: "crash", 33: "cortex", 34: "tiny", 35: "coco", 36: "ngin", 37: "dingo", 38: "polar", 39: "pura",
+       40: "roo", 41: "papu", 42: "joe", 43: "pinstripe", 44: "tropy", 53: "penta", 54: "fake", 55: "oxide"}
 # cor do fundo (RGB) de cada retrato
-TINT = {"crash": (40, 110, 200), "cortex": (190, 150, 30), "tiny": (60, 140, 90), "coco": (210, 90, 150), "ngin": (150, 60, 50), "dingo": (90, 130, 40), "polar": (40, 150, 190), "pura": (120, 70, 180)}
+TINT = {"oxide": (60, 70, 150), "crash": (40, 110, 200), "cortex": (190, 150, 30), "tiny": (60, 140, 90), "coco": (210, 90, 150), "ngin": (150, 60, 50), "dingo": (90, 130, 40), "polar": (40, 150, 190), "pura": (120, 70, 180),
+        "roo": (200, 60, 50), "papu": (70, 130, 60), "joe": (120, 60, 160), "pinstripe": (60, 110, 60), "tropy": (170, 110, 40), "penta": (60, 150, 200), "fake": (70, 70, 80), "capivara": (235, 175, 20)}
 P = 4
-shutil.rmtree(out, ignore_errors=True)
-os.makedirs(out)
+if not SO_RETRATOS:
+    shutil.rmtree(out, ignore_errors=True)
+os.makedirs(out, exist_ok=True)
 who = {}
 for l in open(dump + "/tabela.txt"):
     i, h = l.split()
@@ -73,7 +77,7 @@ for f in sorted(glob.glob(dump + "/*.rgba")):
     h, w, hh = re.match(r"([0-9a-f]+)_(\d+)x(\d+)\.", os.path.basename(f)).groups()
     w, hh = int(w), int(hh)
     a = np.fromfile(f, np.uint8).reshape(hh, w, 4)
-    if a[..., 3].max() == 0 or who.get(h) in WHO:
+    if SO_RETRATOS or a[..., 3].max() == 0 or who.get(h) in WHO:
         if h in who:
             items.append((h, None))
         continue
@@ -86,8 +90,9 @@ for f in sorted(glob.glob(dump + "/*.rgba")):
         rgb = lut[lab]
     cv2.imwrite("%s/%s.png" % (tin, h), cv2.copyMakeBorder(rgb, P, P, P, P, cv2.BORDER_REPLICATE))
     items.append((h, a))
-subprocess.run([os.path.join(root, "tools/gpu_livre.sh")])
-subprocess.run([os.path.join(root, "local_data/realesrgan/realesrgan-ncnn-vulkan"), "-i", tin, "-o", tout, "-n", "realesrgan-x4plus-anime", "-s", "4", "-f", "png"],
+if not SO_RETRATOS:
+  subprocess.run([os.path.join(root, "tools/gpu_livre.sh")])
+  subprocess.run([os.path.join(root, "local_data/realesrgan/realesrgan-ncnn-vulkan"), "-i", tin, "-o", tout, "-n", "realesrgan-x4plus-anime", "-s", "4", "-f", "png"],
                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 heads = {}
 for n in TINT:
@@ -98,6 +103,8 @@ for n in TINT:
         hs[..., 1] = np.clip(hs[..., 1] * 1.22, 0, 255)
         heads[n] = card(cv2.cvtColor(hs.astype(np.uint8), cv2.COLOR_HSV2RGB).astype(float), i[..., 3] / 255, TINT[n])
 nr = nl = 0
+if "capivara" in heads:  # piloto secreto: não tem desenho no jogo, usa nome próprio
+    cv2.imwrite(out + "/capivara.png", cv2.cvtColor(heads["capivara"], cv2.COLOR_RGBA2BGRA))
 for h, a in items:
     name = WHO.get(who.get(h))
     if name in heads:

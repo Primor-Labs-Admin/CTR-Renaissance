@@ -785,6 +785,9 @@ SkipText:
 						setcode(poly, 0x38);
 						CTR_WriteU32AlignedLE(&poly->r1, packed);
 						CTR_WriteU32AlignedLE(&poly->r3, packed);
+#ifdef CTR_NATIVE
+						Ren_Flag_Mark(poly); // NOTE(renaissance): the cloth covers the whole wide picture, it is not HUD
+#endif
 						// NOTE(aalhendi): Preserve both tag length bytes while linking through native GPU tokens.
 						{
 							u32 addressMask = 0xffffffu;

@@ -516,6 +516,13 @@ void Voiceline_RequestPlay(u32 voiceID, u32 characterID, u32 characterID2)
 playImmediate:
 	// NOTE(aalhendi): Retain the decision flags until the immediate playback branch.
 	CTR_PSX_OBSERVE_VALUE(canQueue);
+#ifdef CTR_NATIVE
+	if (voiceType < 2 && Ren_Voice_Yell((int)characterID, (int)voiceType))
+	{
+		timeSet2[characterID] = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
+		return;
+	}
+#endif
 	if (voiceType == 0)
 	{
 		OtherFX_Play((characterID + 0x1c) & 0xffff, 2);
@@ -602,6 +609,16 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 	{
 		voiceSetIndex = g_voiceID[voiceLineItem->voiceID];
 	}
+#ifdef CTR_NATIVE
+	{
+		const int length = Ren_Voice_Line(voiceLineItem->characterID, voiceLineItem->voiceID);
+		if (length > 0)
+		{
+			voicelineCooldown = length / 2 + 30; // counted once per game frame
+			return;
+		}
+	}
+#endif
 	// NOTE(aalhendi): Keep this entry across XAPlay, then reread its sample pointer.
 	voiceSet = (struct HowlVoiceSet *)voiceSetPtr[voiceLineItem->characterID] + voiceSetIndex;
 	numVoiceIDs = (u16)voiceSet->num;

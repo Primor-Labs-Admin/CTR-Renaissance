@@ -54,6 +54,9 @@ void UI_Weapon_DrawSelf(s16 posX, s16 posY, s16 scale, struct Driver *d)
 			// NOTE(aalhendi): Retail decrements the full word with wrapping arithmetic.
 			d->PickupTimeboxHUD.cooldown = (s32)((u32)d->PickupTimeboxHUD.cooldown - 1u);
 		}
+#ifdef CTR_NATIVE
+		Ren_Hud_Item(d, iconID + UI_WEAPON_ICON_BASE, 0);
+#endif
 		DecalHUD_DrawWeapon(GAME_TRACKER->ptrIcons[iconID + UI_WEAPON_ICON_BASE], position.x, position.y, &GAME_TRACKER->backBuffer->primMem,
 		                    GAME_TRACKER->pushBuffer_UI.ptrOT, TRANS_50_DECAL, scale, 1);
 	}
@@ -91,6 +94,9 @@ void UI_Weapon_DrawSelf(s16 posX, s16 posY, s16 scale, struct Driver *d)
 		{
 			DecalFont_DrawLine(quantityText, posX, posY, FONT_SMALL, WHITE);
 		}
+#ifdef CTR_NATIVE
+		Ren_Hud_Item(d, iconID, d->numHeldItems);
+#endif
 		DecalHUD_DrawWeapon(GAME_TRACKER->ptrIcons[iconID], posX, posY, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, TRANS_50_DECAL,
 		                    scale, 1);
 	}

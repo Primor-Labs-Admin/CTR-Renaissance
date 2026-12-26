@@ -56,7 +56,11 @@ static void RenderBucket_NoteRound(const struct RenderBucketDrawContext *ctx, u3
 	const u32 xy[3] = {ctx->tempPacked[1].xy, ctx->tempPacked[2].xy, ctx->tempPacked[3].xy};
 	const u32 z[3] = {ctx->tempPacked[1].z, ctx->tempPacked[2].z, ctx->tempPacked[3].z};
 	Ren_Round_Triangle(xy, z, (command >> 29) & 1, xyAddr, sxy0);
-	if (xyAddr != NULL && (ctx->inst->flags & SCREENSPACE_INSTANCE) == 0)
+	// the talking mask stands in front of the camera, partly below the ground: the game always drew it over the
+	// scenery (painter order), so it takes no depth here, or the HD ground would hide its mouth
+	const int id = (ctx->inst->model != NULL) ? ctx->inst->model->id : 0;
+	const int mask = (id == STATIC_AKUBIG || id == STATIC_AKUMOUTH || id == STATIC_UKABIG || id == STATIC_UKAMOUTH);
+	if (xyAddr != NULL && !mask && (ctx->inst->flags & SCREENSPACE_INSTANCE) == 0)
 	{
 		// camera depth beside the packet: the HD scenery hides what is behind it
 		const u8 *packet = (const u8 *)xyAddr - 8;

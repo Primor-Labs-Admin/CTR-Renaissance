@@ -18,7 +18,10 @@ enum
 	REN_UI_LAYER = 212, // HD menus (renaissance/ren_ui.c)
 	REN_UI_PANEL = 213,
 	REN_UI_BACKDROP = 214,
+	REN_UI_STAGE = 219,
 	REN_UI_PAUSE = 215,
+	REN_HUD_BACK = 216, // HD race interface (renaissance/ren_hud.c)
+	REN_HUD_FRONT = 217,
 	REN_ACTOR_CAGE = 202, // HD actor that follows a classic model (renaissance/ren_cage.c)
 	REN_ACTOR_PROP = 201, // game instance drawn with an original HD prop (renaissance/ren_scene.c)
 };
@@ -50,6 +53,7 @@ struct RenActorInput
 	int mainMenu;
 	int startOfRace;
 	int trafficLights;
+	int extras; // ren_acoplado.c: weapon models shown on the kart
 };
 
 struct RenItem
@@ -57,6 +61,8 @@ struct RenItem
 	int kind;
 	int set; // index into s_renSets (which HD driver + kart)
 	int actorKey;
+	unsigned step; // picture it was queued for (ren_quadros.c)
+	u32 link;      // same thing in the previous picture
 	u32 instFlags;
 	u32 colorRGBA;
 	int alphaScale;
@@ -78,21 +84,27 @@ struct RenItem
 	float classicExtent[3]; // constant per model header
 	int footClip;           // REN_ACTOR_CRASH_FOOT: 0 idle, 1 victory, 2 defeat
 	int riderPosed;         // REN_ACTOR_CRASH_KART on a classic body (ren_cage.c): head turned as the classic one
-	float riderYaw, riderPitch;
+	float riderYaw, riderPitch, riderRoll;
+	char poseClip[40];      // classic animation shown this frame (ren_pose.c)
+	float poseAt;           // 0..1 along it
 	float fitSize;          // classic size to match (height standing / kart length); 0 = automatic
 	struct RenActorInput input;
 };
 
 struct RenItem;
 internal void Ren_Scene_Draw(const struct RenItem *item);
+internal RenMat4 Ren_Mid_Mat(RenMat4 a, RenMat4 b);
 internal void Ren_Scene_DrawPropActor(const struct RenItem *item);
 internal void Ren_Select_Draw(const struct RenItem *item);
 internal void Ren_Ui_Draw(const struct RenItem *item);
+internal void Ren_Hud_Draw(const struct RenItem *item);
 internal void Ren_Cage_Draw(const struct RenItem *item);
+internal void Ren_Extra_Draw(const struct RenItem *item);      // ren_acoplado.c
+internal int Ren_Extra_Flags(const struct Driver *d, float dtMs); // ren_acoplado.c
 internal void Ren_Select_SetViewport(const struct RenItem *item);
 #define REN_SCENE_NEAR_SHARED 8.0f
 #define REN_SCENE_FAR_SHARED  120000.0f
-#define REN_ITEM_RING 256
+#define REN_ITEM_RING 1024
 #define REN_LOD_COUNT 4
 #define REN_ACTOR_MAX 24
 #define REN_TEX_UNIT0 4
@@ -174,12 +186,15 @@ struct RenActor
 	float layerT[REN_L_COUNT]; // local clock of one-shot layers
 	u8 layerOn[REN_L_COUNT];
 	RenMat4 jointGlobals[REN_MAX_NODES];
+	RenMat4 prevJoints[REN_MAX_NODES], prevWheel[4], prevSteering, prevBody; // pose of the previous step
+	int prevValid;
 	RenMat4 wheelLocal[4];
 	RenMat4 steeringLocal;
 	RenMat4 bodyLocal; // sprung mass (body, engine, seat, driver) relative to the wheels
 	float roll;
 	float rollVel;
 	int poseValid;
+	int classicPose; // this frame came from the original animation
 };
 
 struct RenAssets
@@ -196,6 +211,7 @@ struct RenAssets
 	const struct RenClip *layerClip[REN_L_COUNT];
 	const struct RenClip *idleClip;
 	const struct RenClip *standClip[3]; // idle, victory, defeat
+	struct RenPoseSet poses; // body of the original animations (ren_pose.c)
 	float standHeight;
 	GLuint kartTex[REN_TEX_COUNT];
 	GLuint crashTex[REN_TEX_COUNT];
@@ -222,7 +238,10 @@ global_variable unsigned s_renItemNext;
 global_variable int s_renHdInit;
 // One entry per HD driver. A set is only shown when BOTH its driver and its
 // kart loaded completely; otherwise that driver stays classic.
-#define REN_SET_COUNT 8
+#define REN_SET_COUNT 16
+#define REN_SET_START 8 // sets loaded with the game; the others come in when their driver is about to appear
+#define REN_SET_CAPIVARA 15
+#define REN_SET_CAPIVARA_BASE 4 // plays with N. Gin's model, physics class and voice lines
 struct RenSetDef
 {
 	const char *driver; // directory / file prefix under the asset root
@@ -237,9 +256,18 @@ global_variable const struct RenSetDef s_renSetDefs[REN_SET_COUNT] = {
     {"dingo", "kart_dingo"},
     {"polar", "kart_polar"},
     {"pura", "kart_pura"},
+    {"pinstripe", "kart_pinstripe"},
+    {"papu", "kart_papu"},
+    {"roo", "kart_roo"},
+    {"joe", "kart_joe"},
+    {"tropy", "kart_tropy"},
+    {"penta", "kart_penta"},
+    {"fake", "kart_fake"},
+    {"capivara", "kart_capivara"},
 };
 global_variable struct RenAssets s_renSets[REN_SET_COUNT];
 global_variable int s_renAssetsTried;
+global_variable u8 s_renSetTried[REN_SET_COUNT];
 global_variable struct RenActor s_renActors[REN_ACTOR_MAX];
 
 global_variable GLuint s_renLineProg;
@@ -274,11 +302,18 @@ global_variable struct
 // The HD kart is longer and narrower than the classic one (track/wheelbase
 // 0.87 against 0.98), so the fit splits the difference: +8.5% over the
 // wheelbase match gives 96% of the classic track and 109% of its wheelbase.
+// The wheels of his kart are larger than the others', the wheelbase shorter: brought to the common size.
+internal float Ren_Hd_SetScale(int set)
+{
+	return (set == REN_SET_CAPIVARA) ? 0.86f : 1.0f;
+}
+
 global_variable float s_renFitScale = 1.085f; // multiplies the wheelbase-derived scale
 global_variable float s_renFitY = 0.0f;
 global_variable float s_renFootScale = 0.9f;
 global_variable float s_renFitZ = 12.875f;
 
+internal void Ren_Hd_LoadSet(int set);
 internal int Ren_Hd_SetUsable(int set, int kind)
 {
 	const struct RenAssets *a;
@@ -286,6 +321,10 @@ internal int Ren_Hd_SetUsable(int set, int kind)
 	if (set < 0 || set >= REN_SET_COUNT)
 	{
 		return 0;
+	}
+	if (set >= REN_SET_START && s_renAssetsTried && !s_renSetTried[set])
+	{
+		Ren_Hd_LoadSet(set);
 	}
 	a = &s_renSets[set];
 	// The classic model fuses driver and kart, so a seated driver needs both switches.
@@ -308,6 +347,9 @@ internal struct RenItem *Ren_Hd_AllocItem(int *indexOut)
 {
 	const int index = (int)(s_renItemNext++ % REN_ITEM_RING);
 	*indexOut = index;
+	s_renItems[index].step = Ren_Mid_Step();
+	s_renItems[index].link = 0;
+	s_renItems[index].stage = 0;
 	return &s_renItems[index];
 }
 
@@ -987,6 +1029,13 @@ internal int Ren_Hd_LoadDriver(struct RenAssets *a, const char *driver)
 		}
 		Ren_Json_Free(&json);
 	}
+
+	snprintf(relative, sizeof(relative), "%s/runtime/%s.pose", driver, driver);
+	Ren_Hd_AssetPath(path, sizeof(path), relative);
+	if (getenv("REN_NO_POSE") == NULL && Ren_Hd_FileExists(path) && Ren_Pose_Load(&a->poses, path, &a->skeleton))
+	{
+		REN_LOG("%s: %d original animations\n", driver, a->poses.clipCount);
+	}
 	return 1;
 }
 
@@ -1001,6 +1050,7 @@ internal void Ren_Hd_FreeSet(struct RenAssets *a)
 		Ren_Model_Free(&a->crash[lod]);
 	}
 	Ren_AnimSet_Free(&a->anims);
+	Ren_Pose_Free(&a->poses);
 	if (!a->kartShared)
 	{
 		Ren_Hd_FreeTextureSet(a->kartTex);
@@ -1016,7 +1066,77 @@ internal void Ren_Hd_FreeAssets(void)
 		Ren_Hd_FreeSet(&s_renSets[set]);
 	}
 	memset(s_renActors, 0, sizeof(s_renActors));
+	memset(s_renSetTried, 0, sizeof(s_renSetTried));
 	s_renAssetsTried = 0;
+}
+
+internal void Ren_Hd_LoadSet(int set)
+{
+	s_renSetTried[set] = 1;
+	struct RenAssets *a = &s_renSets[set];
+	const struct RenSetDef *def = &s_renSetDefs[set];
+	const u64 start = SDL_GetPerformanceCounter();
+	char probe[768];
+	char relative[160];
+
+	// A driver nobody shipped yet is simply absent: say so once, quietly.
+	// READY is written last by the preparation pipeline, after validation.
+	snprintf(relative, sizeof(relative), "%s/runtime/READY", def->driver);
+	Ren_Hd_AssetPath(probe, sizeof(probe), relative);
+	if (!Ren_Hd_FileExists(probe))
+	{
+		REN_LOG("HD set '%s': not installed, stays CLASSIC\n", def->driver);
+		return;
+	}
+
+	snprintf(relative, sizeof(relative), "%s/runtime/READY", def->kart);
+	Ren_Hd_AssetPath(probe, sizeof(probe), relative);
+	if (set > 0 && !Ren_Hd_FileExists(probe) && s_renSets[0].kartOk)
+	{
+		// This driver's own kart is not installed: borrow the first HD kart
+		// (same GPU buffers and textures, nothing is duplicated).
+		const struct RenAssets *k = &s_renSets[0];
+		memcpy(a->kart, k->kart, sizeof(a->kart));
+		memcpy(a->kartNode, k->kartNode, sizeof(a->kartNode));
+		memcpy(a->kartTex, k->kartTex, sizeof(a->kartTex));
+		memcpy(a->wheelCenter, k->wheelCenter, sizeof(a->wheelCenter));
+		memcpy(a->wheelRadius, k->wheelRadius, sizeof(a->wheelRadius));
+		a->steerCenter = k->steerCenter;
+		a->steerAxis = k->steerAxis;
+		a->gripL = k->gripL;
+		a->gripR = k->gripR;
+		a->kartShared = 1;
+		a->kartOk = 1;
+		REN_LOG("HD set '%s': kart '%s' not installed, using '%s'\n", def->driver, def->kart, s_renSetDefs[0].kart);
+	}
+	else
+	{
+		a->kartOk = Ren_Hd_LoadKart(a, def->kart);
+	}
+	a->crashOk = a->kartOk && Ren_Hd_LoadDriver(a, def->driver);
+	if (!a->kartOk || !a->crashOk)
+	{
+		// Partial sets are never shown (unless explicitly asked by a developer).
+		if (!(a->kartOk && g_ren.devPartial))
+		{
+			Ren_Hd_FreeSet(a);
+		}
+	}
+
+	a->loadMs = (double)(SDL_GetPerformanceCounter() - start) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+	REN_LOG("HD set '%s' + '%s': kart=%s driver=%s load=%.1f ms\n", def->driver, def->kart, a->kartOk ? "ok" : "MISSING", a->crashOk ? "ok" : "MISSING",
+	        a->loadMs);
+	if (a->kartOk)
+	{
+		for (int lod = 0; lod < REN_LOD_COUNT; lod++)
+		{
+			REN_LOG("  LOD%d: kart %d tris, driver %d tris\n", lod, a->kart[lod].triCount, a->crash[lod].triCount);
+		}
+	}
+	if (!Ren_Hd_SetUsable(set, REN_ACTOR_CRASH_KART))
+	{
+		REN_LOG("HD set '%s' incomplete: stays CLASSIC (automatic fallback)\n", def->driver);
+	}
 }
 
 // Loads (once) every HD resource. Models and textures are shared by all
@@ -1039,72 +1159,9 @@ internal void Ren_Hd_EnsureAssets(void)
 		sscanf(fit, "%f,%f,%f,%f", &s_renFitScale, &s_renFitY, &s_renFitZ, &s_renFootScale);
 	}
 
-	for (int set = 0; set < REN_SET_COUNT; set++)
+	for (int set = 0; set < REN_SET_START; set++)
 	{
-		struct RenAssets *a = &s_renSets[set];
-		const struct RenSetDef *def = &s_renSetDefs[set];
-		const u64 start = SDL_GetPerformanceCounter();
-		char probe[768];
-		char relative[160];
-
-		// A driver nobody shipped yet is simply absent: say so once, quietly.
-		// READY is written last by the preparation pipeline, after validation.
-		snprintf(relative, sizeof(relative), "%s/runtime/READY", def->driver);
-		Ren_Hd_AssetPath(probe, sizeof(probe), relative);
-		if (!Ren_Hd_FileExists(probe))
-		{
-			REN_LOG("HD set '%s': not installed, stays CLASSIC\n", def->driver);
-			continue;
-		}
-
-		snprintf(relative, sizeof(relative), "%s/runtime/READY", def->kart);
-		Ren_Hd_AssetPath(probe, sizeof(probe), relative);
-		if (set > 0 && !Ren_Hd_FileExists(probe) && s_renSets[0].kartOk)
-		{
-			// This driver's own kart is not installed: borrow the first HD kart
-			// (same GPU buffers and textures, nothing is duplicated).
-			const struct RenAssets *k = &s_renSets[0];
-			memcpy(a->kart, k->kart, sizeof(a->kart));
-			memcpy(a->kartNode, k->kartNode, sizeof(a->kartNode));
-			memcpy(a->kartTex, k->kartTex, sizeof(a->kartTex));
-			memcpy(a->wheelCenter, k->wheelCenter, sizeof(a->wheelCenter));
-			memcpy(a->wheelRadius, k->wheelRadius, sizeof(a->wheelRadius));
-			a->steerCenter = k->steerCenter;
-			a->steerAxis = k->steerAxis;
-			a->gripL = k->gripL;
-			a->gripR = k->gripR;
-			a->kartShared = 1;
-			a->kartOk = 1;
-			REN_LOG("HD set '%s': kart '%s' not installed, using '%s'\n", def->driver, def->kart, s_renSetDefs[0].kart);
-		}
-		else
-		{
-			a->kartOk = Ren_Hd_LoadKart(a, def->kart);
-		}
-		a->crashOk = a->kartOk && Ren_Hd_LoadDriver(a, def->driver);
-		if (!a->kartOk || !a->crashOk)
-		{
-			// Partial sets are never shown (unless explicitly asked by a developer).
-			if (!(a->kartOk && g_ren.devPartial))
-			{
-				Ren_Hd_FreeSet(a);
-			}
-		}
-
-		a->loadMs = (double)(SDL_GetPerformanceCounter() - start) * 1000.0 / (double)SDL_GetPerformanceFrequency();
-		REN_LOG("HD set '%s' + '%s': kart=%s driver=%s load=%.1f ms\n", def->driver, def->kart, a->kartOk ? "ok" : "MISSING", a->crashOk ? "ok" : "MISSING",
-		        a->loadMs);
-		if (a->kartOk)
-		{
-			for (int lod = 0; lod < REN_LOD_COUNT; lod++)
-			{
-				REN_LOG("  LOD%d: kart %d tris, driver %d tris\n", lod, a->kart[lod].triCount, a->crash[lod].triCount);
-			}
-		}
-		if (!Ren_Hd_SetUsable(set, REN_ACTOR_CRASH_KART))
-		{
-			REN_LOG("HD set '%s' incomplete: stays CLASSIC (automatic fallback)\n", def->driver);
-		}
+		Ren_Hd_LoadSet(set);
 	}
 
 	REN_LOG("HD assets: total load=%.1f ms gpu=%.1f MiB textures=%d\n",
@@ -1129,7 +1186,7 @@ internal int Ren_Hd_ExhaustClassicLocal(int set, int side, float out[3])
 		return 0;
 	}
 	wheelbase = fabsf(a->wheelCenter[REN_WHEEL_FL].z - a->wheelCenter[REN_WHEEL_RL].z);
-	k = (73.75f / (wheelbase > 1e-3f ? wheelbase : 1.0f)) * s_renFitScale;
+	k = (73.75f / (wheelbase > 1e-3f ? wheelbase : 1.0f)) * s_renFitScale * Ren_Hd_SetScale(set);
 	out[0] = a->exhaust[side].x * k;
 	out[1] = a->exhaust[side].y * k + s_renFitY;
 	out[2] = a->exhaust[side].z * k + s_renFitZ;
@@ -1545,8 +1602,42 @@ internal void Ren_Hd_SetLayer(struct RenActor *actor, int layer, float target, f
 // Advances the actor's presentation state from the (read-only) driver state.
 // Time comes from the game's own frame clock so pauses freeze the animation
 // and captures are reproducible.
+// REN_LOG_POSE=<file>: joints of the arms and head in classic model units, with the animation frame they stand for.
+internal void Ren_Hd_LogPose(const struct RenActor *actor, const struct RenItem *item, RenMat4 kartWorld)
+{
+	local_persist FILE *log;
+	local_persist int init;
+	const struct RenAssets *a = &s_renSets[item->set];
+	const RenMat4 local = RenM4Mul(RenM4InverseAffine(Ren_Hd_World(item)), RenM4Mul(kartWorld, RenM4Mul(actor->bodyLocal, a->crashToKart)));
+	if (!init)
+	{
+		const char *path = getenv("REN_LOG_POSE");
+		init = 1;
+		log = (path != NULL) ? fopen(path, "w") : NULL;
+	}
+	if (log == NULL || !actor->poseValid || a->nHead < 0 || item->poseClip[0] == '\0')
+	{
+		return;
+	}
+	fprintf(log, "%u %d %s %.4f %d", item->input.frameSerial, item->set, item->poseClip, item->poseAt, actor->classicPose);
+	for (int j = 0; j < 7; j++)
+	{
+		const int side = (j - 1) & 1;
+		const int node = (j == 0) ? a->nHead : (j < 3) ? a->nUpperArm[side] : (j < 5) ? a->nForeArm[side] : a->nGrip[side];
+		RenVec3 v = RenV3(0, 0, 0);
+		if (node >= 0)
+		{
+			v = RenM4Point(local, RenM4Pos(actor->jointGlobals[node]));
+		}
+		fprintf(log, " %.2f %.2f %.2f", v.x, v.y, v.z);
+	}
+	fprintf(log, "\n");
+	fflush(log);
+}
+
 internal void Ren_Hd_UpdateActor(struct RenActor *actor, const struct RenItem *item)
 {
+	const struct RenPoseClip *classic;
 	const struct RenAssets *a = &s_renSets[item->set];
 	const struct RenActorInput *in = &item->input;
 	const float dt = in->paused ? 0.0f : RenClamp(in->dtMs * 0.001f, 0.0f, 0.1f);
@@ -1561,6 +1652,8 @@ internal void Ren_Hd_UpdateActor(struct RenActor *actor, const struct RenItem *i
 	int finished, victory;
 
 	actor->time += dt;
+	classic = Ren_Pose_Find(&a->poses, item->poseClip);
+	actor->classicPose = 0;
 
 	if (dt > 0.0f)
 	{
@@ -1774,7 +1867,15 @@ internal void Ren_Hd_UpdateActor(struct RenActor *actor, const struct RenItem *i
 		}
 		memcpy(pose, skel->nodes, sizeof(struct RenNode) * (size_t)skel->nodeCount);
 		Ren_Clip_Sample(clip, actor->time, 1, pose, skel->nodeCount);
-		Ren_Model_ComputeGlobals(skel, pose, actor->jointGlobals);
+		if (classic != NULL)
+		{
+			(void)Ren_Pose_Apply(&a->poses, classic, item->poseAt, skel, pose, -1, RenQIdentity(), actor->jointGlobals);
+			actor->classicPose = 1;
+		}
+		else
+		{
+			Ren_Model_ComputeGlobals(skel, pose, actor->jointGlobals);
+		}
 		actor->poseValid = 1;
 		return;
 	}
@@ -1789,6 +1890,17 @@ internal void Ren_Hd_UpdateActor(struct RenActor *actor, const struct RenItem *i
 
 		memcpy(pose, skel->nodes, sizeof(struct RenNode) * (size_t)skel->nodeCount);
 		Ren_Clip_Sample(a->idleClip, actor->time, 1, pose, skel->nodeCount);
+
+		if (classic != NULL)
+		{
+			// the original animation is the whole performance: no layers, springs or inverse kinematics on top
+			const RenQuat look = RenQMul(RenQAxisAngle(RenV3(0, 1, 0), item->riderPosed ? item->riderYaw : 0.0f), RenQMul(RenQAxisAngle(RenV3(1, 0, 0), item->riderPosed ? item->riderPitch : 0.0f), RenQAxisAngle(RenV3(0, 0, 1), item->riderPosed ? item->riderRoll : 0.0f)));
+			const float turn = Ren_Pose_Apply(&a->poses, classic, item->poseAt, skel, pose, a->nHead, look, actor->jointGlobals);
+			actor->steeringLocal = RenM4FromTRS(RenV3Add(a->steerCenter, a->poses.wheelOffset), RenQAxisAngle(a->steerAxis, turn), RenV3(1, 1, 1));
+			actor->poseValid = 1;
+			actor->classicPose = 1;
+			return;
+		}
 
 		for (int l = 0; l < REN_L_COUNT; l++)
 		{
@@ -2251,6 +2363,7 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	float zNear, zFar;
 	float alpha = 1.0f;
 	int lod;
+	int fresh = 0;
 
 	if (!a->kartOk)
 	{
@@ -2261,14 +2374,37 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	if (actor->lastSerial != item->input.frameSerial || !actor->poseValid)
 	{
 		// once per game frame, however many viewports show this actor
+		actor->prevValid = actor->poseValid && actor->lastSerial + 1u == item->input.frameSerial;
+		memcpy(actor->prevJoints, actor->jointGlobals, sizeof(actor->prevJoints));
+		memcpy(actor->prevWheel, actor->wheelLocal, sizeof(actor->prevWheel));
+		actor->prevSteering = actor->steeringLocal;
+		actor->prevBody = actor->bodyLocal;
 		actor->lastSerial = item->input.frameSerial;
 		Ren_Hd_UpdateActor(actor, item);
+		fresh = 1;
+	}
+
+	if (Ren_Mid_Drawing() && actor->prevValid && a->crashOk)
+	{
+		local_persist struct RenActor half;
+		half = *actor;
+		for (int j = 0; j < a->skeleton.nodeCount && j < REN_MAX_NODES; j++)
+		{
+			half.jointGlobals[j] = Ren_Mid_Mat(actor->prevJoints[j], actor->jointGlobals[j]);
+		}
+		for (int w = 0; w < 4; w++)
+		{
+			half.wheelLocal[w] = Ren_Mid_Mat(actor->prevWheel[w], actor->wheelLocal[w]);
+		}
+		half.steeringLocal = Ren_Mid_Mat(actor->prevSteering, actor->steeringLocal);
+		half.bodyLocal = Ren_Mid_Mat(actor->prevBody, actor->bodyLocal);
+		actor = &half;
 	}
 
 	// HD kart space -> classic instance-local units.
 	{
 		const float wheelbase = a->wheelCenter[REN_WHEEL_FL].z - a->wheelCenter[REN_WHEEL_RL].z;
-		kartToClassic = (73.75f / (fabsf(wheelbase) > 1e-3f ? fabsf(wheelbase) : 1.0f)) * s_renFitScale;
+		kartToClassic = (73.75f / (fabsf(wheelbase) > 1e-3f ? fabsf(wheelbase) : 1.0f)) * s_renFitScale * Ren_Hd_SetScale(item->set);
 		kartWorld = RenM4Mul(Ren_Hd_World(item),
 		                     RenM4Mul(RenM4Translate(RenV3(0.0f, s_renFitY, s_renFitZ)), RenM4Scale(RenV3(kartToClassic, kartToClassic, kartToClassic))));
 	}
@@ -2285,7 +2421,12 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 			        item->classicExtent[2], s_renFootScale, a->standHeight);
 		}
 		kartWorld = RenM4Mul(Ren_Hd_World(item), RenM4Scale(RenV3(kartToClassic, kartToClassic, kartToClassic)));
-		if (item->footClip != 0)
+		if (actor->classicPose)
+		{
+			// already in the units, place and facing of the classic model
+			kartWorld = Ren_Hd_World(item);
+		}
+		else if (item->footClip != 0)
 		{
 			// Podium: each classic victory/defeat model has its own internal
 			// facing, so the HD character turns (yaw only) towards the camera.
@@ -2305,6 +2446,10 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 		}
 	}
 
+	if (fresh)
+	{
+		Ren_Hd_LogPose(actor, item, kartWorld);
+	}
 	if (item->kind == REN_ACTOR_KART_ONLY)
 	{
 		// Parked kart: the HD kart is 2.0 units long, centred like the classic one.
@@ -2474,6 +2619,10 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	}
 	Ren_Hd_DrawActorGeometry(item, actor, lod, kartWorld);
 	glDisable(GL_CLIP_DISTANCE0);
+	if (item->kind == REN_ACTOR_CRASH_KART && item->input.extras != 0 && !item->riderPosed && !item->isGhost)
+	{
+		Ren_Extra_Draw(item);
+	}
 
 	glFrontFace(GL_CCW);
 	glDisable(GL_CULL_FACE);
@@ -2504,7 +2653,7 @@ void Ren_DrawMarker(int markerIndex, int ofsX, int ofsY, int clipW, int clipH, i
 		return;
 	}
 
-	item = &s_renItems[markerIndex];
+	item = Ren_Mid_Item(&s_renItems[markerIndex]);
 	if (item->rectW <= 0 || item->rectH <= 0 || item->projH <= 0.0f)
 	{
 		return;
@@ -2526,9 +2675,13 @@ void Ren_DrawMarker(int markerIndex, int ofsX, int ofsY, int clipW, int clipH, i
 	{
 		Ren_Select_Draw(item);
 	}
-	else if (item->kind >= REN_UI_LAYER && item->kind <= REN_UI_PAUSE)
+	else if ((item->kind >= REN_UI_LAYER && item->kind <= REN_UI_PAUSE) || item->kind == REN_UI_STAGE)
 	{
 		Ren_Ui_Draw(item);
+	}
+	else if (item->kind == REN_HUD_BACK || item->kind == REN_HUD_FRONT)
+	{
+		Ren_Hud_Draw(item);
 	}
 	else if (item->kind == REN_SCENE_VIEW)
 	{

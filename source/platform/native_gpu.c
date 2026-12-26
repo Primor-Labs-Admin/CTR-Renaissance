@@ -315,7 +315,7 @@ static bool s_gpuUiScope = false;
 #define REN_MODEL_DEPTH_MARK 1000000.0f
 internal float NativeGpu_ModelDepth(float z)
 {
-	return REN_MODEL_DEPTH_MARK + fmaxf(z * 0.95f - 16.0f, 1.0f);
+	return REN_MODEL_DEPTH_MARK * ((s_gpuUiScope && Ren_Mid_Drawing()) ? 3.0f : 1.0f) + fmaxf(z * 0.95f - 16.0f, 1.0f); // x3: stays put in the half-way picture
 }
 
 internal void NativeGpu_ApplyPrecise(GrVertex *vertex, VERTTYPE *const *p, int count)
@@ -2026,7 +2026,8 @@ int ParsePrimitive(P_TAG *polyTag)
 	const int windowed = (last > first) && Ren_WideWindowed(activeDrawEnv.clip.w);
 	// the tiles of the frozen picture behind the pause menu already come from the wide picture
 	const int pauseTile = (polyTag->code & 0xFC) == 0x2C && ((const POLY_FT4 *)polyTag)->clut == 0x3fe0;
-	if ((s_gpuUiScope || windowed) && last > first && !pauseTile)
+	const int flagCloth = Ren_Flag_IsMarked((const POLY_G4 *)polyTag);
+	if ((s_gpuUiScope || windowed) && last > first && !pauseTile && !flagCloth)
 	{
 		const float k = Ren_WideFactor();
 		if (k < 0.999f)
@@ -2043,7 +2044,8 @@ int ParsePrimitive(P_TAG *polyTag)
 			{
 				// racing HUD: each side of it goes to its own edge of the wide picture
 				const float mid = (minX + maxX) * 0.5f;
-				const float anchor = (windowed || !Ren_Game_HudToEdges()) ? dispW * 0.5f : (mid < dispW * 0.315f) ? 0.0f : (mid > dispW * 0.78f) ? dispW : dispW * 0.5f;
+				const int text = (windowed || !Ren_Game_HudToEdges()) ? 1 : Ren_TextSpan_Edge(polyTag);
+				const float anchor = (text >= 0) ? dispW * 0.5f * (float)text : (mid < dispW * 0.315f) ? 0.0f : (mid > dispW * 0.78f) ? dispW : dispW * 0.5f;
 				for (int i = first; i < last; i++)
 				{
 					GrVertex *v = &s_gpu.vertexBuffer[i];

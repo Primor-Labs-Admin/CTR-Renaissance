@@ -1,5 +1,36 @@
 # Status atual — CTR Renaissance
 
+> A `main` está à frente da versão 0.0.2 baixável. Os modelos, texturas e sons HD novos (`assets_hd/`) não ficam no
+> repositório; sem eles, cada item volta sozinho ao visual clássico.
+
+## 25/12 (tarde e noite) — 60 quadros, placar, itens e voz da Capivara
+- **60 quadros por segundo** (`source/renaissance/ren_quadros.c`): quadros intermediários só no desenho; a simulação segue em 30.
+  Há opção de 30 no menu de vídeo.
+- **Placar HD** (`ren_hud.c`): corrida, batalha, itens, mapa, semáforo e última volta, também em tela dividida.
+- **Itens, troféus e peças de cenário em 3D** (`tools/atores/itens.py`, `icones_itens.py`), portais da Aventura
+  (`tools/cenario/portais.py`) e garagens dos chefes (`tools/atores/portao_chefe.py`, `chefes.py`).
+- **Capivara Elétrica com voz própria** (`ren_voz.c`), torcida da Crash Cove (`ren_torcida.c`) e boca das máscaras nas falas
+  (`tools/atores/boca.py`).
+- **Testes**: clássico x HD idêntico nos 17 roteiros. Com 60 quadros, os cenários que terminaram também são idênticos;
+  as duas corridas completas a 60 foram interrompidas antes do fim, sem diferença até ali.
+- **Ainda em trabalho**: chefes nas cenas da garagem, moças do pódio, mapa da Aventura e as outras pistas.
+
+## Versão ALPHA-2 (noite de 24/12) — `builds/CTR-Renaissance-ALPHA2-linux`
+- **Pilotos**: Pinstripe, Papu, Roo, Joe, N. Tropy, Penta e Fake Crash em HD, com kart próprio (corrida, seleção, pódio, retratos).
+- **O Capivara Elétrica** (`source/renaissance/ren_capivara.c`): 16º piloto da seleção, classe de aceleração. Liberado ao
+  ganhar a chave do Ripper Roo (as cinco primeiras missões da Aventura); saves que já têm a chave também liberam. Só fora da
+  Aventura, com um jogador. Usa um bit livre de `gameSave.progress.unlocks` (62).
+- **Oxide**: na corrida (casco HD + Oxide HD), nave pequena e cabeças dos dois finais (`tools/atores/oxide_nave.py`).
+- **Aku Aku e Uka Uka**: falando e como item de corrida; nave grande (`tools/atores/mascaras_nave.py`). No jogo, os modelos
+  do item se chamam `akumouth` e `ukamouth`.
+- **Garotas do pódio** (`garotas.py`), **tatu e planta carnívora** (`bichos.py`), **portas das garagens dos chefes**
+  (`portas.py`) e **Crash dormindo com o kart na abertura** (`crash_dormindo.py`).
+- `REN_CAGE_ACTORS` passou de 32 para 96. Conjuntos HD além dos 8 primeiros carregam só quando aparecem.
+- **Testes**: equivalência clássico x HD idêntica nos 5 cenários. Volta 1920x1080: 16,3 ms em HD, igual ao código anterior;
+  a medida está presa em 60 Hz, então só mostra que não ficou abaixo disso.
+- **Ainda no modelo original** (sem GLB): urso, foca, aranha, tartaruga, objetos da Aventura e enfeites de pista;
+  `oxidelose`, `oxidespeaker` e as formas cobertas da abertura também.
+
 ## Versão ALPHA (24/12) — `builds/CTR-Renaissance-ALPHA-linux`
 - **Título**: "Crash Team Racer Renaissance" na janela, no lançador, no atalho, no LEIA-ME e na faixa do título.
 - **Menu**: sair do jogo (com confirmação), A confirma e B cancela, logotipo e créditos da Capivara Elétrica. Em janela 4:3 o
@@ -117,3 +148,8 @@ interruptores HD, sombra projetada, massa suspensa do kart, pós-processamento, 
 ## NPCs (R06), efeitos (R07), menus e HUD (R08)
 Não iniciados. Dependem em parte de substituição de texturas 2D (ainda inexistente) e, para NPCs específicos,
 de modelos a pedir (ver `ASSETS_NECESSARIOS.md`).
+
+## 25/12 — Corpo dos pilotos igual ao das animações originais
+Os 16 conjuntos HD tocam as animações clássicas quadro a quadro (`source/renaissance/ren_pose.c`, arquivos `runtime/*.pose`,
+feitos por `tools/atores/poses_originais/`). Substitui clipes próprios, molas e cinemática inversa na corrida, garagem e pódio.
+`REN_NO_POSE=1` volta ao comportamento anterior; `REN_LOG_POSE=<arquivo>` grava as juntas. Tatu e sombrinhas do pódio refeitos.

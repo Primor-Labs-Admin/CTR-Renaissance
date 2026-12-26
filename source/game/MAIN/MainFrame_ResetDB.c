@@ -48,6 +48,9 @@ void MainFrame_ResetDB(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	gGT->backBuffer->blurCameraMask = 0;
 	gGT->backBuffer->primMem.cursor = gGT->backBuffer->primMem.start;
 	gGT->backBuffer->primMem.primitiveCount = 0;
+#ifdef CTR_NATIVE
+	Ren_TextSpan_Reset(gGT->backBuffer->primMem.start, gGT->backBuffer->primMem.end);
+#endif
 	gGT->backBuffer->otMem.cursor = gGT->backBuffer->otMem.start;
 #ifdef CTR_NATIVE
 	MainFrame_RegisterGpuLinkRanges(gGT);

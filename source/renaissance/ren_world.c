@@ -561,6 +561,8 @@ internal int Ren_World_Visible(const struct RenWorldMesh *w, const float *view9,
 	return out[0] < 8 && out[1] < 8 && out[2] < 8 && out[3] < 8 && out[4] < 8;
 }
 
+internal void Ren_Torcida_Draw(const float *view9, const float *cam, RenMat4 proj); // renaissance/ren_torcida.c
+
 // Same contract as Ren_Scene_Draw: leaves its depth for the rest of the frame.
 internal void Ren_World_Draw(const struct RenItem *item)
 {
@@ -632,6 +634,7 @@ internal void Ren_World_Draw(const struct RenItem *item)
 		}
 	}
 	glDisable(GL_BLEND);
+	Ren_Torcida_Draw(view9, cam, proj);
 	glBindVertexArray(0);
 	glUseProgram(0);
 	if (g_renDebugCam[6] != 0.0f)

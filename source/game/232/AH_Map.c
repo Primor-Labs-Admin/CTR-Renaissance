@@ -731,6 +731,9 @@ void AH_Map_Main(void)
 
 	playerCount = gGT->numPlyrCurrGame;
 	driverIconCounter = 0;
+#ifdef CTR_NATIVE
+	Ren_Hud_Begin();
+#endif
 	HudAndDebugFlags &= ~AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
 	advDriver = gGT->drivers[0];
 	hud = g_hudStructPtr[playerCount - 1];
@@ -778,6 +781,10 @@ void AH_Map_Main(void)
 		arrowCounter = 0;
 
 		ah_mapPriorityArrowDrawn = 0;
+#ifdef CTR_NATIVE
+		Ren_Hud_Map(GAME_TRACKER->ptrIcons[AH_MAP_ICON_TOP_HALF], GAME_TRACKER->ptrIcons[AH_MAP_ICON_BOTTOM_HALF], AH_MAP_SCREEN_POS_X, AH_MAP_SCREEN_POS_Y);
+		Ren_Hud_Meter(advDriver);
+#endif
 
 		UI_Map_DrawDrivers(map, GAME_TRACKER->threadBuckets[PLAYER].thread, &driverIconCounter);
 
@@ -785,6 +792,9 @@ void AH_Map_Main(void)
 
 		AH_Map_HubItems(map, &arrowCounter);
 
+#ifdef CTR_NATIVE
+		Ren_Hud_MuteBegin();
+#endif
 		UI_Map_DrawMap(GAME_TRACKER->ptrIcons[AH_MAP_ICON_TOP_HALF], GAME_TRACKER->ptrIcons[AH_MAP_ICON_BOTTOM_HALF],
 
 		               AH_MAP_SCREEN_POS_X, AH_MAP_SCREEN_POS_Y,
@@ -792,13 +802,25 @@ void AH_Map_Main(void)
 		               &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, 1);
 
 		UI_DrawSlideMeter(hud[AH_MAP_HUD_SLOT_SLIDE_METER].x, hud[AH_MAP_HUD_SLOT_SLIDE_METER].y, advDriver);
+#ifdef CTR_NATIVE
+		Ren_Hud_MuteEnd();
+#endif
 	}
 
+#ifdef CTR_NATIVE
+	Ren_Hud_HubCounters(hud[AH_MAP_HUD_SLOT_RELIC_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_KEY_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X,
+	                    hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y);
+	Ren_Hud_MuteBegin();
+#endif
 	UI_DrawNumRelic(hud[AH_MAP_HUD_SLOT_RELIC_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_RELIC_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
 	                advDriver);
 	UI_DrawNumKey(hud[AH_MAP_HUD_SLOT_KEY_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_KEY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y, advDriver);
 	UI_DrawNumTrophy(hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
 	                 advDriver);
+#ifdef CTR_NATIVE
+	Ren_Hud_MuteEnd();
+	Ren_Hud_End();
+#endif
 
 #if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail appends this prompt after DrawOTag starts; the PS1

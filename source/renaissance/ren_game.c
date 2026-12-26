@@ -9,6 +9,7 @@
 #include "platform/renaissance.h"
 
 internal unsigned s_renGameFrame;
+internal int s_renBossTest = -1; // test harness (script op podium)
 internal void Ren_Select_PatchItem(struct RenItem *item, const struct Instance *inst);
 
 // ----------------------------------------------------------- identification
@@ -32,6 +33,7 @@ global_variable const struct RenModelRule s_renModelRules[] = {
     {"crashlose", 0, REN_ACTOR_CRASH_FOOT, 2, 148.0f},    // podium, second/third place
     {"crashselect", 0, REN_ACTOR_CRASH_FOOT, 0, 135.0f}, // adventure garage (model extents include the walk)
     {"selectkart", 0, REN_ACTOR_KART_ONLY, 0, 430.0f},  // adventure garage: parked kart
+    {"introcrashkart", 0, REN_ACTOR_KART_ONLY, 0, 384.0f},  // opening: kart parked beside the sleeping Crash
     // cortex
     {"cortex", 1, REN_ACTOR_CRASH_KART, 0, 0.0f},        // race, menus, ghost
     {"cortexdance", 1, REN_ACTOR_CRASH_FOOT, 1, 132.0f},   // podium, first place
@@ -74,6 +76,34 @@ global_variable const struct RenModelRule s_renModelRules[] = {
     {"puralose", 7, REN_ACTOR_CRASH_FOOT, 2, 118.0f},    // podium, second/third place
     {"puraselect", 7, REN_ACTOR_CRASH_FOOT, 0, 135.0f}, // adventure garage (model extents include the walk)
     {"selectkartpura", 7, REN_ACTOR_KART_ONLY, 0, 430.0f},  // adventure garage: parked kart
+    // pinstripe
+    {"pinstripe", 8, REN_ACTOR_CRASH_KART, 0, 0.0f},
+    {"pinstripedance", 8, REN_ACTOR_CRASH_FOOT, 1, 152.0f},
+    {"pinstripelose", 8, REN_ACTOR_CRASH_FOOT, 2, 152.0f},
+    // papu
+    {"papu", 9, REN_ACTOR_CRASH_KART, 0, 0.0f},
+    {"papudance", 9, REN_ACTOR_CRASH_FOOT, 1, 205.0f},
+    {"papulose", 9, REN_ACTOR_CRASH_FOOT, 2, 205.0f},
+    // roo
+    {"roo", 10, REN_ACTOR_CRASH_KART, 0, 0.0f},
+    {"roodance", 10, REN_ACTOR_CRASH_FOOT, 1, 158.0f},
+    {"roolose", 10, REN_ACTOR_CRASH_FOOT, 2, 158.0f},
+    // joe
+    {"joe", 11, REN_ACTOR_CRASH_KART, 0, 0.0f},
+    {"joedance", 11, REN_ACTOR_CRASH_FOOT, 1, 150.0f},
+    {"joelose", 11, REN_ACTOR_CRASH_FOOT, 2, 150.0f},
+    // ntropy
+    {"ntropy", 12, REN_ACTOR_CRASH_KART, 0, 0.0f},
+    {"ntropydance", 12, REN_ACTOR_CRASH_FOOT, 1, 205.0f},
+    {"ntropylose", 12, REN_ACTOR_CRASH_FOOT, 2, 205.0f},
+    // pen
+    {"pen", 13, REN_ACTOR_CRASH_KART, 0, 0.0f},
+    {"penguindance", 13, REN_ACTOR_CRASH_FOOT, 1, 95.0f},
+    {"penguinlose", 13, REN_ACTOR_CRASH_FOOT, 2, 95.0f},
+    // fake
+    {"fake", 14, REN_ACTOR_CRASH_KART, 0, 0.0f},
+    {"fakedance", 14, REN_ACTOR_CRASH_FOOT, 1, 148.0f},
+    {"fakelose", 14, REN_ACTOR_CRASH_FOOT, 2, 148.0f},
 };
 
 internal int Ren_Game_NameEquals(const char *modelName, const char *rule)
@@ -101,15 +131,54 @@ global_variable const struct
 };
 
 int Ren_Scene_ActorProp(const char *name);
+int Ren_Rider_BossName(const char *name);
+int Ren_Rider_IsHead(int rider);
 int Ren_Cage_Find(const struct Model *model);
-int Ren_Cage_Submit(int actor, const struct InstDrawPerPlayer *idpp);
-int Ren_Cage_KeepsClassic(int actor, const struct InstDrawPerPlayer *idpp);
+int Ren_Cage_Submit(int actor, const struct Model *model, const struct InstDrawPerPlayer *idpp);
+int Ren_Cage_KeepsClassic(int actor, const struct Model *model, const struct InstDrawPerPlayer *idpp);
 void Ren_Cage_NoteMouth(int set, const struct RenItem *item);
 int Ren_Surf_Find(const struct Model *model);
 int Ren_Surf_Submit(int actor, const struct InstDrawPerPlayer *idpp);
 int Ren_Rider_Find(const struct Model *model);
 int Ren_Rider_Set(int rider);
 int Ren_Rider_Pose(int rider, const struct InstDrawPerPlayer *idpp, struct RenItem *item);
+
+// The secret driver is played as N. Gin (renaissance/ren_capivara.c).
+internal const struct RenModelRule *Ren_Game_RuleSwap(const struct RenModelRule *rule)
+{
+	local_persist struct RenModelRule swapped;
+	if (rule->set != REN_SET_CAPIVARA_BASE || !Ren_Capivara_Active() || !Ren_Hd_SetUsable(REN_SET_CAPIVARA, REN_ACTOR_CRASH_KART))
+	{
+		return rule;
+	}
+	swapped = *rule;
+	swapped.set = REN_SET_CAPIVARA;
+	return &swapped;
+}
+
+// While a level loads: brings in the HD drivers that are about to race, so nothing stalls on track.
+void Ren_Game_PrepareDrivers(void)
+{
+	if (!Ren_HdActive())
+	{
+		return;
+	}
+	for (int i = 0; i < 8; i++)
+	{
+		const int id = g_characterIDs[i];
+		if (id < 0 || id >= 16)
+		{
+			continue;
+		}
+		for (size_t r = 0; r < sizeof(s_renModelRules) / sizeof(s_renModelRules[0]); r++)
+		{
+			if (s_renModelRules[r].kind == REN_ACTOR_CRASH_KART && strcmp(MetaDataCharacters[id].name_Debug, s_renModelRules[r].name) == 0)
+			{
+				(void)Ren_Hd_SetUsable(Ren_Game_RuleSwap(&s_renModelRules[r])->set, REN_ACTOR_CRASH_KART);
+			}
+		}
+	}
+}
 
 internal const struct RenModelRule *Ren_Game_RuleFor(const struct Model *model)
 {
@@ -122,7 +191,7 @@ internal const struct RenModelRule *Ren_Game_RuleFor(const struct Model *model)
 	{
 		if (Ren_Game_NameEquals(model->name, s_renModelRules[i].name))
 		{
-			return &s_renModelRules[i];
+			return Ren_Game_RuleSwap(&s_renModelRules[i]);
 		}
 	}
 
@@ -248,6 +317,148 @@ internal void Ren_Game_FillTransform(struct RenItem *item, const struct Instance
 	}
 }
 
+// Award scene: the prize comes down on the axis of the winner, at one height for every driver, and goes through whoever
+// is taller than that or jumps. HD only, picture only (the instance keeps its place): the prize goes up to the top of
+// the head of the winner's usual stance, as far as the framing allows, and then back along the line of the camera,
+// growing as it goes. On the screen it has the same place and size; in depth it is always behind the winner.
+#define REN_PRIZE_BACK 330.0f    // winner's reach + half a trophy, world units
+#define REN_PRIZE_RISE_MAX 80.0f // more than this and the trophy leaves the top of the picture
+global_variable float s_winnerTop; // usual top of the head, units of the classic model
+global_variable char s_winnerName[40];
+
+internal int Ren_Game_FloatOrder(const void *a, const void *b)
+{
+	const float x = *(const float *)a, y = *(const float *)b;
+	return (x > y) - (x < y);
+}
+
+internal void Ren_Game_NoteWinner(const struct RenItem *item, const struct Instance *inst)
+{
+	const struct RenAssets *a;
+	const char *dot = strchr(item->poseClip, '.');
+	const size_t len = (dot != NULL) ? (size_t)(dot - item->poseClip) + 1 : 0;
+	RenMat4 rest[REN_MAX_NODES];
+	float above;
+	if (item->kind != REN_ACTOR_CRASH_FOOT || inst->model->id != (s16)GAME_TRACKER->podium_modelIndex_First || len == 0 || strncmp(s_winnerName, item->poseClip, len) == 0)
+	{
+		return;
+	}
+	snprintf(s_winnerName, sizeof(s_winnerName), "%s", item->poseClip);
+	s_winnerTop = 0.0f;
+	a = &s_renSets[item->set];
+	if (a->nHead < 0)
+	{
+		return;
+	}
+	Ren_Model_ComputeGlobals(&a->skeleton, a->skeleton.nodes, rest);
+	above = fmaxf(a->standHeight - RenM4Pos(rest[a->nHead]).y, 0.0f);
+	for (int c = 0; c < a->poses.clipCount; c++)
+	{
+		const struct RenPoseClip *clip = &a->poses.clips[c];
+		float *y = (strncmp(clip->name, s_winnerName, len) == 0) ? (float *)malloc((size_t)clip->frames * sizeof(float)) : NULL;
+		for (int k = 0; y != NULL && k < a->poses.keyCount; k++)
+		{
+			if (a->poses.node[k] == a->nHead)
+			{
+				for (int f = 0; f < clip->frames; f++)
+				{
+					y[f] = clip->keys[f * a->poses.keyCount + k].t.y;
+				}
+				qsort(y, (size_t)clip->frames, sizeof(float), Ren_Game_FloatOrder);
+				s_winnerTop = fmaxf(s_winnerTop, y[clip->frames / 2] + above * clip->scale);
+			}
+		}
+		free(y);
+	}
+}
+
+internal void Ren_Game_PlacePrize(struct RenItem *item, const struct Instance *inst)
+{
+	const struct Prize *prize;
+	const char *test = getenv("REN_PRIZE_BACK");
+	const float back = (test != NULL) ? (float)atof(test) : REN_PRIZE_BACK;
+	float base, rise, dx, dy, dz, k;
+	if (inst->thread == NULL || inst->thread->funcThTick != CS_Podium_Prize_ThTick1 || item->screenSpace)
+	{
+		return;
+	}
+	prize = (const struct Prize *)inst->thread->object;
+	base = (float)prize->posStart.y + item->classicMin[1] * item->world[1][1];
+	// characters of the award scene are drawn at 2.5 times the size of their model
+	rise = RenClamp((float)(prize->posStart.y - 0x1c0) + s_winnerTop * 2.5f - base, 0.0f, REN_PRIZE_RISE_MAX);
+	item->world[1][3] += rise;
+	dx = item->world[0][3] - item->camPos[0];
+	dy = item->world[1][3] - item->camPos[1];
+	dz = item->world[2][3] - item->camPos[2];
+	k = 1.0f + back / fmaxf(sqrtf(dx * dx + dz * dz), 200.0f);
+	if (getenv("REN_PRIZE_LOG") != NULL)
+	{
+		REN_LOG("prize %s top=%.0f base=%.0f height=%.0f rise=%.0f dist=%.0f k=%.2f\n", s_winnerName, s_winnerTop * 2.5f, base - (float)(prize->posStart.y - 0x1c0),
+		        item->classicExtent[1] * item->world[1][1], rise, sqrtf(dx * dx + dz * dz), k);
+	}
+	item->world[0][3] = item->camPos[0] + dx * k;
+	item->world[1][3] = item->camPos[1] + dy * k;
+	item->world[2][3] = item->camPos[2] + dz * k;
+	for (int row = 0; row < 3; row++)
+	{
+		for (int col = 0; col < 3; col++)
+		{
+			item->world[row][col] *= k;
+		}
+	}
+}
+
+// Things that always face the camera (warp orb, potions): the game replaces the turn of the instance by a basis built in
+// view space (RenderBucket_BuildCustomMatrix); the same basis taken back to the world.
+internal void Ren_Game_FaceCamera(struct RenItem *item, const struct Instance *inst, const struct InstDrawPerPlayer *idpp)
+{
+	const float x = (float)idpp->mvp.t[0], z = (float)idpp->mvp.t[2], len = sqrtf(x * x + z * z);
+	const float size[3] = {Ren_Game_Fx(inst->scale.x), Ren_Game_Fx(inst->scale.y), Ren_Game_Fx(inst->scale.z)};
+	float r[3][3], b[3][3] = {{0}};
+	if (((idpp->instFlags & CUSTOM_MATRIX) == 0 && (idpp->mh->flags & 1) == 0) || len < 1.0f || item->screenSpace)
+	{
+		return;
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		const float n = sqrtf(item->view[i][0] * item->view[i][0] + item->view[i][1] * item->view[i][1] + item->view[i][2] * item->view[i][2]);
+		for (int k = 0; k < 3; k++)
+		{
+			r[i][k] = item->view[i][k] / fmaxf(n, 1e-6f);
+		}
+	}
+	b[0][0] = z / len, b[0][2] = x / len;
+	b[1][1] = -1.0f;
+	b[2][0] = -x / len, b[2][2] = z / len;
+	for (int pass = 0; pass < 2; pass++) // same handedness as the turn it replaces: a mirrored mesh would be lit from inside
+	{
+		const float(*m)[4] = item->world;
+		float t[3][3], before, after;
+		for (int row = 0; row < 3; row++)
+		{
+			for (int col = 0; col < 3; col++)
+			{
+				t[row][col] = r[0][row] * b[0][col] + r[1][row] * b[1][col] + r[2][row] * b[2][col];
+			}
+		}
+		before = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+		after = t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1]) - t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0]) + t[0][2] * (t[1][0] * t[2][1] - t[1][1] * t[2][0]);
+		if (before * after >= 0.0f)
+		{
+			break;
+		}
+		b[0][0] = -b[0][0];
+		b[2][0] = -b[2][0];
+	}
+	for (int row = 0; row < 3; row++)
+	{
+		for (int col = 0; col < 3; col++)
+		{
+			item->world[row][col] = (r[0][row] * b[0][col] + r[1][row] * b[1][col] + r[2][row] * b[2][col]) * size[col];
+		}
+	}
+}
+
 internal void Ren_Game_FillDriverState(struct RenItem *item, const struct Instance *inst, const struct Driver *driver)
 {
 	struct RenActorInput *in = &item->input;
@@ -296,6 +507,7 @@ internal void Ren_Game_FillDriverState(struct RenItem *item, const struct Instan
 		in->startOfRace = (gGT->gameMode1 & START_OF_RACE) != 0;
 		in->trafficLights = gGT->trafficLightsTimer;
 	}
+	in->extras = Ren_Extra_Flags(driver, in->paused ? 0.0f : in->dtMs);
 }
 
 int Ren_Game_ShouldSkipTires(struct Driver *driver, struct Instance *inst)
@@ -410,7 +622,7 @@ internal int Ren_Game_DecodeFrame(const struct ModelHeader *mh, const struct Mod
 // REN_CAGEDUMP=<folder>: writes every animation frame of the models seen, as text (tools/cenario/gaiola.py reads it).
 internal void Ren_Game_DumpCage(const struct Instance *inst, const struct InstDrawPerPlayer *idpp)
 {
-	local_persist char done[64][MODEL_NAME_BYTE_COUNT + 1];
+	local_persist char done[256][MODEL_NAME_BYTE_COUNT + 1];
 	local_persist int doneCount;
 	static float v[REN_CAGE_MAX][3];
 	static u16 tris[REN_CAGE_MAX * 12];
@@ -437,7 +649,7 @@ internal void Ren_Game_DumpCage(const struct Instance *inst, const struct InstDr
 			return;
 		}
 	}
-	if (doneCount >= 64)
+	if (doneCount >= 256)
 	{
 		return;
 	}
@@ -484,6 +696,60 @@ internal void Ren_Game_DumpCage(const struct Instance *inst, const struct InstDr
 	fclose(f);
 }
 
+// Which classic animation and frame this instance shows (the HD body takes the same one, ren_pose.c).
+internal void Ren_Game_FillPose(struct RenItem *item, const struct Instance *inst, const struct InstDrawPerPlayer *idpp)
+{
+	const struct ModelHeader *mh = idpp->mh;
+	char model[MODEL_NAME_BYTE_COUNT + 1];
+	int i;
+
+	item->poseClip[0] = '\0';
+	item->poseAt = 0.0f;
+	if (item->kind != REN_ACTOR_CRASH_KART && item->kind != REN_ACTOR_CRASH_FOOT)
+	{
+		return;
+	}
+	if (item->kind == REN_ACTOR_CRASH_KART)
+	{
+		strcpy(item->poseClip, "race.0"); // menus and one-frame models: hands on the wheel, straight ahead
+		item->poseAt = 0.5f;
+		if (strncmp(inst->model->name, "ndi_box_", 8) == 0 || Ren_Rider_BossName(inst->model->name)) // driver on a classic body (Ren_Rider_Pose)
+		{
+			return;
+		}
+	}
+	for (i = 0; i < MODEL_NAME_BYTE_COUNT && inst->model->name[i] != '\0'; i++)
+	{
+		model[i] = (char)tolower((unsigned char)inst->model->name[i]);
+	}
+	model[i] = '\0';
+	for (int n = 0; mh->ptrAnimations != NULL && n < (int)mh->numAnimations; n++)
+	{
+		const struct ModelAnim *an = mh->ptrAnimations[n];
+		const int frames = (an == NULL) ? 0 : ((s16)an->numFrames < 0) ? ((an->numFrames & 0x7fff) + 1) / 2 : an->numFrames;
+		const u8 *first = (const u8 *)(an + 1);
+		const u8 *shown = (const u8 *)idpp->ptrCurrFrame;
+		if (frames <= 0 || an->frameSize <= 0 || shown < first || shown >= first + frames * an->frameSize)
+		{
+			continue;
+		}
+		if (item->kind == REN_ACTOR_CRASH_KART)
+		{
+			snprintf(item->poseClip, sizeof(item->poseClip), "race.%d", n);
+		}
+		else
+		{
+			snprintf(item->poseClip, sizeof(item->poseClip), "%s.%d.%d", model, (int)(mh - inst->model->headers), n);
+		}
+		item->poseAt = (frames > 1) ? ((float)((shown - first) / an->frameSize) + ((idpp->ptrNextFrame != NULL) ? 0.5f : 0.0f)) / (float)(frames - 1) : 0.0f;
+		if (frames == 1 && item->kind == REN_ACTOR_CRASH_FOOT) // the penguin's spin: one blurred mesh
+		{
+			item->poseAt = (float)(item->input.frameSerial % 10) * 0.1f;
+		}
+		break;
+	}
+}
+
 int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer *idpp, int playerIndex)
 {
 
@@ -508,6 +774,11 @@ int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer 
 	if (!Ren_HdActive())
 	{
 		return 0;
+	}
+
+	if (Ren_Hud_HidesModel(inst) || Ren_Ui_StageHides(inst->model->name))
+	{
+		return 1;
 	}
 
 	rule = Ren_Game_RuleFor(inst->model);
@@ -569,13 +840,13 @@ int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer 
 		return 0;
 	}
 
-	if ((kind == REN_ACTOR_PROP || kind == REN_ACTOR_CAGE) && getenv("REN_PROP_DEBUG"))
+	if ((kind == REN_ACTOR_PROP || kind == REN_ACTOR_CAGE) && getenv("REN_PROP_DEBUG") && strstr(inst->model->name, getenv("REN_PROP_DEBUG")) != NULL)
 	{
 		local_persist int n;
-		if (n++ < 12)
+		if (n++ < 400)
 		{
-			REN_LOG("prop '%.16s': skipOt=%d otRange=%p pb=%p mh=%p frame=%p depth=%d..%d\n", inst->model->name, (idpp->instFlags & RB_INSTANCE_SKIP_OT_RANGE) != 0,
-			        (void *)(size_t)idpp->otRangeNormal, (void *)idpp->pushBuffer, (void *)idpp->mh, (void *)idpp->ptrCurrFrame, idpp->depthOffset[0], idpp->depthOffset[1]);
+			REN_LOG("prop '%.16s': skipOt=%d otRange=%p pb=%p mh=%p frame=%p depth=%d..%d at %d %d %d\n", inst->model->name, (idpp->instFlags & RB_INSTANCE_SKIP_OT_RANGE) != 0,
+			        (void *)(size_t)idpp->otRangeNormal, (void *)idpp->pushBuffer, (void *)idpp->mh, (void *)idpp->ptrCurrFrame, idpp->depthOffset[0], idpp->depthOffset[1], (int)inst->matrix.t[0], (int)inst->matrix.t[1], (int)inst->matrix.t[2]);
 		}
 	}
 	// Cases the HD path does not reproduce yet stay classic (never invisible).
@@ -604,18 +875,26 @@ int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer 
 				return shown == 3;
 			}
 			keepClassic = shown == 2;
-			set = 32 + surf; // REN_CAGE_POSES + actor
+			set = 512 + surf; // REN_CAGE_POSES + actor
 		}
 		else
 		{
 			const int actor = set;
-			set = Ren_Cage_Submit(actor, idpp);
-			keepClassic = set >= 0 && Ren_Cage_KeepsClassic(actor, idpp);
+			set = Ren_Cage_Submit(actor, inst->model, idpp);
+			keepClassic = set >= 0 && Ren_Cage_KeepsClassic(actor, inst->model, idpp);
 		}
 		if (set < 0)
 		{
 			return 0;
 		}
+	}
+
+	if (rider >= 0 && Ren_Rider_IsHead(rider)) // nothing to draw: the head of the HD driver on the body turns with it
+	{
+		local_persist struct RenItem look;
+		look.set = set;
+		Ren_Game_FillTransform(&look, inst, idpp);
+		return Ren_Rider_Pose(rider, idpp, &look);
 	}
 
 	item = Ren_Hd_AllocItem(&index);
@@ -637,7 +916,15 @@ int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer 
 	item->footClip = (rule != NULL) ? rule->footClip : 0;
 	item->fitSize = (rule != NULL) ? rule->fitSize : 0.0f;
 	Ren_Game_FillTransform(item, inst, idpp);
+	item->link = (u32)idpp;
+	if (kind == REN_ACTOR_CAGE && surf < 0)
+	{
+		Ren_Game_FaceCamera(item, inst, idpp);
+		Ren_Game_PlacePrize(item, inst);
+	}
 	Ren_Game_FillDriverState(item, inst, driver);
+	Ren_Game_FillPose(item, inst, idpp);
+	Ren_Game_NoteWinner(item, inst);
 	if (surf >= 0)
 	{
 		Ren_Cage_NoteMouth(set, item);
@@ -1130,6 +1417,13 @@ internal void Ren_Level_Export(void)
 void Ren_Game_FrameBegin(void)
 {
 	s_renGameFrame++;
+	if (s_renBossTest >= 0 && cs_cutsceneState == CS_FADE_OUT)
+	{
+		cs_bossCutsceneIndex = s_renBossTest;
+		s_renBossTest = -1;
+	}
+	Ren_Capivara_FrameUpdate();
+	Ren_Voice_FrameUpdate();
 	g_renSkyBegin = g_renSkyEnd = NULL;
 	Ren_TexPack_FrameBegin(GAME_TRACKER ? GAME_TRACKER->levelID : -1);
 	Ren_Look_ForLevel(GAME_TRACKER ? GAME_TRACKER->levelID : -1);
@@ -1229,6 +1523,80 @@ internal void Ren_Game_PlaceKart(float x, float y, float z, float tx, float tz)
 	{
 		REN_LOG("kart placed while being rescued\n");
 	}
+}
+
+// Test harness: any level of the disc, as the adventure would load it.
+// Test only: REN_TEST_MODE = arcade | trial | relic | token | crystal | battle | vs, REN_TEST_PLAYERS = 1..4
+internal void Ren_Game_TestMode(void)
+{
+	struct GameTracker *gGT = GAME_TRACKER;
+	const char *mode = getenv("REN_TEST_MODE"), *players = getenv("REN_TEST_PLAYERS");
+	const int n = (players != NULL) ? atoi(players) : 1;
+	if (mode == NULL)
+	{
+		return;
+	}
+	gGT->gameMode1 &= ~(ADVENTURE_MODE | RELIC_RACE | CRYSTAL_CHALLENGE | POINT_LIMIT | LIFE_LIMIT | TIME_LIMIT);
+	gGT->gameMode2 &= ~TOKEN_RACE;
+	gGT->numPlyrNextGame = (n >= 1 && n <= 4) ? n : 1;
+	gGT->numLaps = 3;
+	if (getenv("REN_TEST_CAPIVARA") != NULL)
+	{
+		g_characterIDs[0] = REN_SET_CAPIVARA_BASE; // the secret driver races
+		Ren_Capivara_Choose();
+	}
+	if (strcmp(mode, "arcade") == 0)
+	{
+		gGT->gameMode1 |= ARCADE_MODE;
+	}
+	else if (strcmp(mode, "trial") == 0)
+	{
+		gGT->gameMode1 |= TIME_TRIAL;
+	}
+	else if (strcmp(mode, "relic") == 0)
+	{
+		gGT->gameMode1 |= ADVENTURE_MODE | RELIC_RACE;
+	}
+	else if (strcmp(mode, "token") == 0)
+	{
+		gGT->gameMode1 |= ADVENTURE_MODE;
+		gGT->gameMode2 |= TOKEN_RACE;
+	}
+	else if (strcmp(mode, "crystal") == 0)
+	{
+		gGT->gameMode1 |= ADVENTURE_MODE | CRYSTAL_CHALLENGE;
+	}
+	else if (strcmp(mode, "battle") == 0)
+	{
+		gGT->gameMode1 |= BATTLE_MODE | POINT_LIMIT | TIME_LIMIT;
+		gGT->battleSetup.killLimit = 10;
+		gGT->battleSetup.teamFlags = (1 << gGT->numPlyrNextGame) - 1;
+		gGT->battleSetup.numTeams = gGT->numPlyrNextGame;
+		gGT->originalEventTime = 0x3c0 * 180;
+	}
+}
+
+internal void Ren_Game_TestLevel(int level)
+{
+	GAME_TRACKER->gameMode1 = (GAME_TRACKER->gameMode1 & ~(BATTLE_MODE | TIME_TRIAL | ARCADE_MODE | ADVENTURE_CUP)) | ADVENTURE_MODE;
+	GAME_TRACKER->numPlyrNextGame = 1;
+	Ren_Game_TestMode();
+	MainRaceTrack_RequestLoad((s16)level);
+}
+
+// Test harness: award scene with the given drivers (character numbers) and prize model.
+internal void Ren_Game_TestPodium(const char *text)
+{
+	int hub = N_SANITY_BEACH, a = 0, b = 1, c = 2, prize = STATIC_TROPHY;
+	int boss = -1; // sixth number: boss scene of the garage (cs_bossCS) that follows the prize; the hub must be the one of that boss
+	sscanf(text, "%d,%d,%d,%d,%d,%d", &hub, &a, &b, &c, &prize, &boss);
+	s_renBossTest = boss;
+	GAME_TRACKER->podium_modelIndex_First = (u8)(STATIC_CRASHDANCE + a);
+	GAME_TRACKER->podium_modelIndex_Second = (u8)(STATIC_CRASHDANCE + b);
+	GAME_TRACKER->podium_modelIndex_Third = (u8)(STATIC_CRASHDANCE + c);
+	GAME_TRACKER->podium_modelIndex_tawna = (u8)((a == CRASH_BANDICOOT || a == COCO_BANDICOOT) ? STATIC_TAWNA2 : (a == POLAR || a == PURA) ? STATIC_TAWNA3 : (a == NEO_CORTEX || a == N_GIN) ? STATIC_TAWNA4 : STATIC_TAWNA1);
+	GAME_TRACKER->podiumRewardID = (s16)prize;
+	Ren_Game_TestLevel(hub);
 }
 
 internal void Ren_Game_WriteTrace(FILE *f, unsigned frame)
@@ -1452,6 +1820,50 @@ void Ren_Game_ApplyWidescreen(struct PushBuffer *pb)
 		pb->matrix_ViewProj.m[0][col] = (s16)lrintf((float)pb->matrix_ViewProj.m[0][col] * k);
 	}
 	pb->matrix_ViewProj.t[0] = (s32)lrintf((float)pb->matrix_ViewProj.t[0] * k);
+}
+
+// A line of text is one thing: in the wide picture all its letters go to the same edge (or stay in the middle).
+// Deciding it letter by letter cut the sentences that cross the picture ("TO HEAR    THIS HINT AGAIN PR    ESS").
+#define REN_TEXT_SPANS 512
+global_variable struct { const u8 *start, *end; int edge; } s_renTextSpan[REN_TEXT_SPANS];
+global_variable int s_renTextSpans;
+
+void Ren_TextSpan_Reset(const void *start, const void *end)
+{
+	int kept = 0;
+	for (int i = 0; i < s_renTextSpans; i++)
+	{
+		if (s_renTextSpan[i].start < (const u8 *)start || s_renTextSpan[i].start >= (const u8 *)end)
+		{
+			s_renTextSpan[kept++] = s_renTextSpan[i];
+		}
+	}
+	s_renTextSpans = kept;
+}
+
+void Ren_TextSpan_Add(const void *start, const void *end, int x0, int x1)
+{
+	const int mid = (x0 + x1) / 2;
+	if (end <= start || s_renTextSpans >= REN_TEXT_SPANS)
+	{
+		return;
+	}
+	s_renTextSpan[s_renTextSpans].start = (const u8 *)start;
+	s_renTextSpan[s_renTextSpans].end = (const u8 *)end;
+	s_renTextSpan[s_renTextSpans].edge = (x1 - x0 > 200) ? 1 : (mid < 161) ? 0 : (mid > 399) ? 2 : 1;
+	s_renTextSpans++;
+}
+
+int Ren_TextSpan_Edge(const void *prim)
+{
+	for (int i = 0; i < s_renTextSpans; i++)
+	{
+		if ((const u8 *)prim >= s_renTextSpan[i].start && (const u8 *)prim < s_renTextSpan[i].end)
+		{
+			return s_renTextSpan[i].edge;
+		}
+	}
+	return -1;
 }
 
 int Ren_Game_HudToEdges(void)

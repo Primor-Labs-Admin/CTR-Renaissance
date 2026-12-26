@@ -68,6 +68,7 @@ void *calloc(size_t count, size_t size)
 		return __libc_calloc(count, size);
 	}
 	void *block = malloc(total);
+	__asm__ volatile("" : "+r"(block)); // newer GCC turns malloc + memset back into calloc: endless recursion
 	return block ? memset(block, 0, total) : NULL;
 }
 
@@ -825,6 +826,7 @@ typedef struct
 	GLint psxDrawMaskSetLoc;
 	GLint psxTextureOutputStpLoc;
 	GLint hdEnvLoc, hdFogLoc, hdFogRangeLoc, hdMatLoc, hdSceneLoc;
+	int midLoc[6]; // ren_quadros.c
 } GTEShader;
 
 internal int NativeRenderer_Shader_CheckShaderStatus(GLuint shader);
@@ -1111,6 +1113,16 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"	attribute float a_hdlayer;\n" \
 	"	attribute vec4 a_hdmap;\n" \
 	"	uniform mat4 Projection;\n"                                                                                  \
+	"	uniform int midOn; uniform mat3 midM; uniform vec3 midT; uniform vec4 midCam; uniform vec4 midKart[8]; uniform vec4 midMove[8];\n" \
+	"	vec3 midPoint(vec2 xy, float z, float rot) {\n" \
+	"		vec3 p = vec3((xy - midCam.xy) * z / midCam.z, z), q = midM * p + midT * (1.0 - rot), mv = vec3(0.0); float best = 0.0;\n" \
+	"		if (rot < 0.5) for (int i = 0; i < midOn - 1; i++) {\n" \
+	"			float w = 1.0 - smoothstep(110.0, 230.0, distance(p, midKart[i].xyz));\n" \
+	"			if (w > best) { best = w; mv = midMove[i].xyz * w; }\n" \
+	"		}\n" \
+	"		q += mv; q.z = max(q.z, 1.0);\n" \
+	"		return vec3(midCam.xy + q.xy * midCam.w / q.z, q.z);\n" \
+	"	}\n" \
 	"	const vec2 c_UVFudge = vec2(0.00025, 0.00025);\n"                                                            \
 	"	void main() {\n"                                                                                             \
 	"		v_ditherCoord = a_position.xy;\n"                                                                           \
@@ -1123,12 +1135,21 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		v_page_clut.z = fract(a_position.w / 64.0);\n"                                                              \
 	"		v_page_clut.w = floor(a_position.w / 64.0) / 512.0;\n"                                                      \
 	"		v_page_clut.xy += c_UVFudge;\n"                                                                             \
-	"		v_page_clut.zw += c_UVFudge;\n" GTE_PERSPECTIVE_CORRECTION "		v_z = (gl_Position.z - 40.0) * 0.005;\n" \
-	"		v_cls = 0.0; v_depth = abs(a_depthw); v_hdLayer = a_hdlayer; v_hdMap = a_hdmap;\n" \
-	"		if (a_depthw > 500000.0) { v_depth = a_depthw - 1000000.0; gl_Position *= v_depth; v_cls = 0.25; }\n" \
-	"		else if (a_depthw > 0.0) { gl_Position *= a_depthw; }\n" \
-	"		else if (a_depthw < -0.5) { gl_Position *= -a_depthw; v_cls = 1.0; }\n" \
-	"		else if (a_depthw < 0.0) { v_cls = 2.0; v_depth = 0.0; }\n" \
+	"		v_page_clut.zw += c_UVFudge;\n" \
+	"		vec2 xy = a_position.xy + a_extra.zw / 32.0; float dw = a_depthw;\n" \
+	"		if (dw > 2500000.0) { dw -= 2000000.0; }\n" \
+	"		else if (midOn > 0 && dw != 0.0) {\n" \
+	"			if (dw > 500000.0) { vec3 q = midPoint(xy, (dw - 1000000.0 + 16.0) / 0.95, 0.0); xy = q.xy; dw = 1000000.0 + max(q.z * 0.95 - 16.0, 1.0); }\n" \
+	"			else if (dw > 0.0) { vec3 q = midPoint(xy, dw, 0.0); xy = q.xy; dw = q.z; }\n" \
+	"			else if (dw < -0.5) { vec3 q = midPoint(xy, -dw, 0.0); xy = q.xy; dw = -q.z; }\n" \
+	"			else { xy = midPoint(xy, midCam.z, 1.0).xy; }\n" \
+	"		}\n" \
+	"		gl_Position = Projection * vec4(xy, 0.0, 1.0); v_z = (gl_Position.z - 40.0) * 0.005;\n" \
+	"		v_cls = 0.0; v_depth = abs(dw); v_hdLayer = a_hdlayer; v_hdMap = a_hdmap;\n" \
+	"		if (dw > 500000.0) { v_depth = dw - 1000000.0; gl_Position *= v_depth; v_cls = 0.25; }\n" \
+	"		else if (dw > 0.0) { gl_Position *= dw; }\n" \
+	"		else if (dw < -0.5) { gl_Position *= -dw; v_cls = 1.0; }\n" \
+	"		else if (dw < 0.0) { v_cls = 2.0; v_depth = 0.0; }\n" \
 	"	}\n"
 
 internal int NativeRenderer_Shader_CheckShaderStatus(GLuint shader)
@@ -1315,6 +1336,13 @@ internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source)
 	sh->hdFogLoc = glGetUniformLocation(sh->shader, "hdFog");
 	sh->hdMatLoc = glGetUniformLocation(sh->shader, "hdMat");
 	sh->hdSceneLoc = glGetUniformLocation(sh->shader, "hdScene");
+	{
+		local_persist const char *const names[6] = {"midOn", "midM", "midT", "midCam", "midKart", "midMove"};
+		for (int i = 0; i < 6; i++)
+		{
+			sh->midLoc[i] = glGetUniformLocation(sh->shader, names[i]);
+		}
+	}
 	sh->hdFogRangeLoc = glGetUniformLocation(sh->shader, "hdFogRange");
 	sh->projectionLoc = glGetUniformLocation(sh->shader, "Projection");
 	sh->texelSizeLoc = glGetUniformLocation(sh->shader, "texelSize");
@@ -1775,6 +1803,10 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat)
 		glUniform4f(s_hdActiveShader->hdMatLoc, g_renLook.mat[0], g_renLook.mat[1], g_renLook.mat[2], 0.0f);
 		glUniform4f(s_hdActiveShader->hdSceneLoc, s_sceneDepth.nearZ, s_sceneDepth.farZ, s_sceneDepth.on ? 1.0f : 0.0f, (on && g_renReplacedOn) ? 1.0f : 0.0f);
 		glUniform4f(s_hdActiveShader->hdFogRangeLoc, g_renLook.fogStart, g_renLook.fogEnd, (float)s_mainRenderTarget.width, (float)s_mainRenderTarget.height);
+	}
+	if (s_hdActiveShader != NULL)
+	{
+		Ren_Mid_Uniforms(s_hdActiveShader->midLoc);
 	}
 	NativeRenderer_SetPSXTextureSemiTransPass(0);
 

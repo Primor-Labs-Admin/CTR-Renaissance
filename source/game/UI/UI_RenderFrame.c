@@ -205,6 +205,10 @@ void UI_RenderFrame_Racing(void)
 	levPtrMap = 0;
 
 	UI_WeaponBG_AnimateShine();
+#ifdef CTR_NATIVE
+	Ren_Hud_Begin();
+	Ren_Hud_MuteBegin(); // from here on only what is let through below
+#endif
 
 	// NOTE(aalhendi): Retail emits a dead `move s1, s5` in the bnez delay slot
 	// at 0x80053004 (s1 is unread on every path). Keep it live across
@@ -302,6 +306,9 @@ void UI_RenderFrame_Racing(void)
 					// if "Time on clock" last 0xXX u8 is greater than 0x80 and less than 0xFF
 					if ((GAME_TRACKER->elapsedEventTime & 0x80) != 0)
 					{
+#ifdef CTR_NATIVE
+						Ren_Hud_MuteEnd();
+#endif
 						DecalFont_DrawLine(lngStrings[LNG_WRONG_WAY],
 
 						                   // midpointX
@@ -311,6 +318,9 @@ void UI_RenderFrame_Racing(void)
 						                   pb->rect.y + (pb->rect.h >> 1) - 0x1e,
 
 						                   FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+#ifdef CTR_NATIVE
+						Ren_Hud_MuteBegin();
+#endif
 					}
 
 					// The text will not show if the last u8 is more than 0x00 and less than 0x7F.
@@ -404,6 +414,9 @@ void UI_RenderFrame_Racing(void)
 
 					iconPtrArray = ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[0xB]);
 
+#ifdef CTR_NATIVE
+					Ren_Hud_Fly(playerStruct, wumpaModelPos.x, wumpaModelPos.y, playerStruct->PickupWumpaHUD.cooldown);
+#endif
 					// "wumpaposter" icon group
 					DecalHUD_DrawPolyFT4(iconPtrArray[0], (int)wumpaModelPos.x, (int)wumpaModelPos.y,
 
@@ -498,7 +511,13 @@ void UI_RenderFrame_Racing(void)
 
 					// Put string on the screen
 					// This happens for 10 frames
+#ifdef CTR_NATIVE
+				Ren_Hud_MuteEnd();
+#endif
 					DecalFont_DrawLine(&string[0], (int)wumpaModelPos.x, (int)wumpaModelPos.y, FONT_BIG, PERIWINKLE);
+#ifdef CTR_NATIVE
+				Ren_Hud_MuteBegin();
+#endif
 				}
 			}
 			else
@@ -553,7 +572,13 @@ void UI_RenderFrame_Racing(void)
 					playerStruct->BattleHUD.cooldown--;
 
 					// print the string that shows the change in your score
+#ifdef CTR_NATIVE
+				Ren_Hud_MuteEnd();
+#endif
 					DecalFont_DrawLine((char *)&string[0], (int)wumpaModelPos.x, (int)wumpaModelPos.y, FONT_SMALL, RED);
+#ifdef CTR_NATIVE
+				Ren_Hud_MuteBegin();
+#endif
 				}
 				else
 				{
@@ -577,7 +602,13 @@ void UI_RenderFrame_Racing(void)
 
 			if (((GAME_TRACKER->gameMode1 & (ARCADE_MODE | ADVENTURE_MODE)) != 0) && ((playerStruct->actionsFlagSet & ACTION_RACE_FINISHED) != 0))
 			{
+#ifdef CTR_NATIVE
+				Ren_Hud_MuteEnd();
+#endif
 				AA_EndEvent_DisplayTime((u32)playerStruct->driverID, 0);
+#ifdef CTR_NATIVE
+				Ren_Hud_MuteBegin();
+#endif
 			}
 
 			gameMode1 = GAME_TRACKER->gameMode1;
@@ -658,6 +689,10 @@ void UI_RenderFrame_Racing(void)
 
 			// draw lock-on target for driver, if
 			// a missile or warpball is chasing them
+#ifdef CTR_NATIVE
+			Ren_Hud_Player(playerStruct);
+			Ren_Hud_ShineBegin(playerStruct); // the driver's own list: lock-on, arrows, shine
+#endif
 			UI_TrackerSelf(playerStruct);
 
 			// If you're in Battle
@@ -681,6 +716,10 @@ void UI_RenderFrame_Racing(void)
 					                 playerStruct);
 				}
 			}
+
+#ifdef CTR_NATIVE
+			Ren_Hud_ShineEnd(playerStruct);
+#endif
 
 			// go to next player
 			// thread = thread->sibling
@@ -707,8 +746,14 @@ void UI_RenderFrame_Racing(void)
 
 		if (gGT->numPlyrCurrGame == 1)
 		{
+#ifdef CTR_NATIVE
+			Ren_Hud_Clock(gGT->drivers[0]);
+#endif
 			UI_DrawRaceClock(0x14, 8, UI_RACE_CLOCK_SHOW_CURRENT_TIME, (playerStruct = gGT->drivers[0]));
 
+#ifdef CTR_NATIVE
+			Ren_Hud_MuteEnd();
+#endif
 			turboThread = 0;
 
 			if ((GAME_TRACKER->gameMode2 & CHEAT_TURBOCOUNT) != 0)
@@ -857,11 +902,24 @@ void UI_RenderFrame_Racing(void)
 			if ((gGT->gameMode1 & TIME_LIMIT) != 0)
 			{
 				// draw countdown clock
+#ifdef CTR_NATIVE
+				Ren_Hud_LimitClock(gGT->originalEventTime - gGT->elapsedEventTime, 1);
+#endif
 				UI_DrawLimitClock(0xd7, 0x68, 2);
 			}
 		}
 	}
 
+#ifdef CTR_NATIVE
+	if (levPtrMap != 0 && (GAME_TRACKER->numPlyrCurrGame == 1 || GAME_TRACKER->numPlyrCurrGame == 3) && Ren_Hud_MapMarks(levPtrMap))
+	{
+		Ren_Hud_MuteBegin();
+	}
+	else
+	{
+		Ren_Hud_MuteEnd();
+	}
+#endif
 	if (((GAME_TRACKER->numPlyrCurrGame == 1) && (levPtrMap != 0) && ((HudAndDebugFlags & 8) == 0)) ||
 	    ((GAME_TRACKER->numPlyrCurrGame == 3) && (levPtrMap != 0)))
 	{
@@ -916,6 +974,10 @@ void UI_RenderFrame_Racing(void)
 			}
 		}
 	}
+
+#ifdef CTR_NATIVE
+	Ren_Hud_MuteEnd();
+#endif
 
 	anyDriverRollingItem = false;
 
@@ -978,6 +1040,9 @@ void UI_RenderFrame_Racing(void)
 			anyDriverRollingItem = true;
 		}
 	}
+#ifdef CTR_NATIVE
+	Ren_Hud_End();
+#endif
 	if ((
 	        // If game is not paused
 	        ((GAME_TRACKER->gameMode1 & PAUSE_ALL) == 0) &&
@@ -1006,9 +1071,19 @@ void UI_RenderFrame_AdvHub(void)
 	player = gGT->drivers[0];
 	hudStructPtr = g_hudStructPtr[gGT->numPlyrCurrGame - 1];
 
+#ifdef CTR_NATIVE
+	Ren_Hud_Begin();
+	Ren_Hud_HubCounters(hudStructPtr[UI_HUD_SLOT_RELIC].x + 0x10, hudStructPtr[UI_HUD_SLOT_KEY].x + 0x10, hudStructPtr[UI_HUD_SLOT_TROPHY].x + 0x10,
+	                    hudStructPtr[UI_HUD_SLOT_TROPHY].y - 10);
+	Ren_Hud_MuteBegin();
+#endif
 	UI_DrawNumRelic(hudStructPtr[UI_HUD_SLOT_RELIC].x + 0x10, hudStructPtr[UI_HUD_SLOT_RELIC].y - 10, player);
 	UI_DrawNumKey(hudStructPtr[UI_HUD_SLOT_KEY].x + 0x10, hudStructPtr[UI_HUD_SLOT_KEY].y - 10, player);
 	UI_DrawNumTrophy(hudStructPtr[UI_HUD_SLOT_TROPHY].x + 0x10, hudStructPtr[UI_HUD_SLOT_TROPHY].y - 10, player);
+#ifdef CTR_NATIVE
+	Ren_Hud_MuteEnd();
+	Ren_Hud_End();
+#endif
 }
 
 void UI_RenderFrame_CrystChall(void)
@@ -1030,6 +1105,12 @@ void UI_RenderFrame_CrystChall(void)
 		UI_JumpMeter_Update(player);
 	}
 
+#ifdef CTR_NATIVE
+	Ren_Hud_Begin();
+	Ren_Hud_LimitClock(GAME_TRACKER->originalEventTime - GAME_TRACKER->elapsedEventTime, 0);
+	Ren_Hud_Player(player);
+	Ren_Hud_MuteBegin();
+#endif
 	UI_DrawSpeedNeedle(hudStructPtr[UI_HUD_SLOT_SPEEDOMETER].x, hudStructPtr[UI_HUD_SLOT_SPEEDOMETER].y, player);
 
 	UI_JumpMeter_Draw(hudStructPtr[UI_HUD_SLOT_JUMP_METER].x, hudStructPtr[UI_HUD_SLOT_JUMP_METER].y, player);
@@ -1047,6 +1128,10 @@ void UI_RenderFrame_CrystChall(void)
 
 	// draw countdown clock
 	UI_DrawLimitClock(0x14, 0x10, 1);
+#ifdef CTR_NATIVE
+	Ren_Hud_MuteEnd();
+	Ren_Hud_End();
+#endif
 
 
 	// If game is paused

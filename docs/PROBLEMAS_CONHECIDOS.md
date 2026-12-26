@@ -66,3 +66,14 @@ Atualizado em 2026-12-23. Detalhes por modelo nos relatórios `reports/R0*_<id>_
 - Chão de terra de perto ainda borrado: a textura original é pequena e a ampliação 4x não basta.
 - Faróis dos karts continuam fortes (sprites brancos do jogo + brilho).
 - O preparo percorre todas as pistas, mas texturas que só aparecem em situações raras podem continuar em baixa resolução.
+
+## Cena 36 (INTRO_SPACE) aberta direto pelo roteiro de teste (24/12)
+`level 36` nos roteiros termina com falta de memória do console simulado (`MEMPACK_AllocMem`). Acontece igual na versão de 24/12
+e no modo clássico; não acontece na compilação antiga `source/build-ubuntu` (causa não investigada). Pela abertura normal
+(`level 30` em diante) a cena do espaço carrega e passa sem erro.
+
+## 25/12 — Poses originais: o que não é idêntico
+- Na corrida o corpo fica 5 a 12 unidades deslocado: o volante do kart HD é mais alto e mais à frente. Piores: Roo e Penta (cotovelos).
+- Objetos de mão dos originais (haltere, lança-chamas, laptop, diapasão, arma, ioiô, bomba) não existem nos modelos HD.
+- Tatu enrolado mostra uma fresta na barriga. Cabeça até 19–27 unidades fora em instantes das danças de Roo, Pura e Tiny.
+- Não vistos em jogo com esta versão: Oxide, máscaras, Crash dormindo, abertura, 3 e 4 jogadores.

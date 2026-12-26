@@ -12,7 +12,8 @@
 
 #include "ren_font_bangers.inc"
 
-#define REN_SEL_MAX_CELLS 15
+#define REN_SEL_GAME_CELLS 15 // of the game's own table
+#define REN_SEL_MAX_CELLS 16  // and the secret driver of this project
 #define REN_SEL_RING 4
 #define REN_SEL_MAX_VERTS 6144
 #define REN_SEL_STAGE_X 500.0f // turntable axis on the sheet
@@ -71,6 +72,8 @@ global_variable struct
 	struct RenSelVertex verts[REN_SEL_MAX_VERTS];
 	int n;
 } s_rsel = {.lastModel = -1};
+
+#include "ren_capivara.c"
 
 int Ren_Select_Active(void)
 {
@@ -137,8 +140,17 @@ void Ren_Select_Layout(struct CharacterSelectMeta **meta, SVec2 **window, unsign
 
 	for (int i = 0; i < REN_SEL_MAX_CELLS; i++)
 	{
-		s_rsel.meta[i] = src[i];
-		if (Ren_Select_Unlocked(&src[i]))
+		if (i < REN_SEL_GAME_CELLS)
+		{
+			s_rsel.meta[i] = src[i];
+		}
+		else
+		{
+			memset(&s_rsel.meta[i], 0, sizeof(s_rsel.meta[i]));
+			s_rsel.meta[i].characterID = REN_SET_CAPIVARA_BASE;
+			s_rsel.meta[i].unlockFlags = REN_CAPI_UNLOCK_BIT;
+		}
+		if (Ren_Select_Unlocked(&s_rsel.meta[i]))
 		{
 			order[n++] = i;
 		}
@@ -147,15 +159,16 @@ void Ren_Select_Layout(struct CharacterSelectMeta **meta, SVec2 **window, unsign
 	s_rsel.columns = (n > 8) ? 5 : 4;
 	s_rsel.rows = (n + s_rsel.columns - 1) / s_rsel.columns;
 	stepX = REN_SEL_GRID_W / (float)s_rsel.columns;
-	stepY = (s_rsel.columns > 4) ? 158.0f : 194.0f;
-	top = 356.0f;
+	stepY = (s_rsel.rows > 3) ? 150.0f : (s_rsel.columns > 4) ? 158.0f : 194.0f;
+	top = (s_rsel.rows > 3) ? 322.0f : 356.0f;
 	for (int k = 0; k < n; k++)
 	{
 		struct CharacterSelectMeta *m = &s_rsel.meta[order[k]];
 		const int c = k % s_rsel.columns, r = k / s_rsel.columns;
-		const int up = (r > 0) ? k - s_rsel.columns : k, down = (k + s_rsel.columns < n) ? k + s_rsel.columns : k;
+		const int up = (r > 0) ? k - s_rsel.columns : k, down = (r + 1 < s_rsel.rows) ? ((k + s_rsel.columns < n) ? k + s_rsel.columns : n - 1) : k;
 		const int left = (c > 0) ? k - 1 : k, right = (c < s_rsel.columns - 1 && k + 1 < n) ? k + 1 : k;
-		Ren_Select_ToGame(REN_SEL_GRID_X + ((float)c - (float)(s_rsel.columns - 1) * 0.5f) * stepX, top + (float)r * stepY, &gx, &gy);
+		const int wide = (r + 1 == s_rsel.rows && n > 8) ? n - r * s_rsel.columns : s_rsel.columns; // a short last row is centred
+		Ren_Select_ToGame(REN_SEL_GRID_X + ((float)c - (float)(wide - 1) * 0.5f) * stepX, top + (float)r * stepY, &gx, &gy);
 		m->posX = (s16)lrintf(gx);
 		m->posY = (s16)lrintf(gy);
 		m->nextIconByDirection[CHARACTER_SELECT_DIR_UP] = (u8)order[up];
@@ -209,8 +222,11 @@ void Ren_Select_Submit(int cursorIcon, int chosen, int transitionFrame, int tran
 	struct RenSelState *st = &s_rsel.ring[index];
 	const struct MetaDataCHAR *md = &MetaDataCharacters[s_rsel.meta[cursorIcon].characterID];
 	const float dt = fminf((float)gGT->elapsedTimeMS, 100.0f) / 1000.0f;
-	const int model = mm_characterSelectCurrentIDs[0];
+	int model;
 	float k;
+
+	Ren_Capivara_MenuPick(cursorIcon);
+	model = mm_characterSelectCurrentIDs[0] + (s_capi.shown && mm_characterSelectCurrentIDs[0] == REN_SET_CAPIVARA_BASE ? 100 : 0);
 
 	s_rsel.submitFrame = s_renGameFrame;
 	s_rsel.live = 1;
@@ -240,7 +256,7 @@ void Ren_Select_Submit(int cursorIcon, int chosen, int transitionFrame, int tran
 	st->chosen = chosen;
 	st->engine = md->engineID;
 	{
-		const char *name = lngStrings[md->name_LNG_long];
+		const char *name = (cursorIcon == REN_CAPI_CELL) ? "CAPIVARA EL\xC9" "TRICA" : lngStrings[md->name_LNG_long];
 		snprintf(st->name, sizeof(st->name), "%s", name != NULL ? name : "");
 	}
 	for (int i = 0; i < REN_SEL_MAX_CELLS; i++)
@@ -254,7 +270,8 @@ void Ren_Select_Submit(int cursorIcon, int chosen, int transitionFrame, int tran
 			st->cursor = st->cells;
 		}
 		st->cellIcon[st->cells] = i;
-		Ren_Select_FromGame((float)(s_rsel.meta[i].posX + offsets[i].currX), (float)(s_rsel.meta[i].posY + offsets[i].currY), &st->cell[st->cells].x,
+		const int o = (i < REN_SEL_GAME_CELLS) ? i : REN_SEL_GAME_CELLS - 1; // he slides in with his neighbour
+		Ren_Select_FromGame((float)(s_rsel.meta[i].posX + offsets[o].currX), (float)(s_rsel.meta[i].posY + offsets[o].currY), &st->cell[st->cells].x,
 		                    &st->cell[st->cells].y);
 		st->cells++;
 	}
@@ -755,6 +772,22 @@ internal void Ren_Select_DrawFront(const struct RenSelState *st, const float *sh
 	glBindBuffer(GL_ARRAY_BUFFER, s_rsel.vbo);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)((size_t)s_rsel.n * sizeof(struct RenSelVertex)), s_rsel.verts);
 	glDrawArrays(GL_TRIANGLES, 0, s_rsel.n);
+	// the game has no portrait of the secret driver: it is drawn here
+	for (int i = 0; i < st->cells; i++)
+	{
+		if (st->cellIcon[i] == REN_CAPI_CELL && Ren_Capivara_Texture() != 0)
+		{
+			const float cx = st->cell[i].x, cy = st->cell[i].y, hw = st->iconW * 0.5f, hh = st->iconH * 0.5f;
+			const float xy[8] = {cx - hw, cy - hh, cx + hw, cy - hh, cx + hw, cy + hh, cx - hw, cy + hh}, uv[8] = {0, 0, 1, 0, 1, 1, 0, 1};
+			const float v = (st->chosen && i == st->cursor) ? 1.0f : 0.94f;
+			const struct RenSelColor c = {v, v, v, 1.0f};
+			s_rsel.n = 0;
+			Ren_Select_Quad(xy, uv, c, c, 0.0f, 0.0f, 0.0f, 5.0f);
+			glBindTexture(GL_TEXTURE_2D, s_capi.tex);
+			glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)((size_t)s_rsel.n * sizeof(struct RenSelVertex)), s_rsel.verts);
+			glDrawArrays(GL_TRIANGLES, 0, s_rsel.n);
+		}
+	}
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindTexture(GL_TEXTURE_2D, 0);
 	glActiveTexture(GL_TEXTURE0);

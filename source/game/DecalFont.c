@@ -421,6 +421,17 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 {
 	s16 x = posX;
 	u8 *character;
+#ifdef CTR_NATIVE
+	const void *textStart = GAME_TRACKER->backBuffer->primMem.cursor;
+	s16 textX;
+#endif
+
+#ifdef CTR_NATIVE
+	if (Ren_Hud_Text(str, len, posX, posY, fontType, flags))
+	{
+		return;
+	}
+#endif
 
 	if (flags & JUSTIFY_CENTER)
 	{
@@ -431,6 +442,9 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 		x = posX - DecalFont_GetLineWidthStrlen(str, len, fontType);
 	}
 
+#ifdef CTR_NATIVE
+	textX = x;
+#endif
 	flags &= 0xfff;
 	for (character = (u8 *)str; *character != 0 && len != 0; character++, len--)
 	{
@@ -507,6 +521,9 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 		}
 		x += charWidth;
 	}
+#ifdef CTR_NATIVE
+	Ren_TextSpan_Add(textStart, GAME_TRACKER->backBuffer->primMem.cursor, textX, x);
+#endif
 }
 
 void DecalFont_DrawLine(char *str, s16 posX, s16 posY, s16 fontType, s16 flags)

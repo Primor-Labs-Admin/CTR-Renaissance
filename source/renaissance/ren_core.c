@@ -42,6 +42,7 @@ struct RenConfig g_ren = {
     .hdInterface = 1,
     .cartoon = 1,
     .vsync = 1,
+    .fps60 = 1,
 };
 
 struct RenSwitch
@@ -53,7 +54,7 @@ global_variable const struct RenSwitch s_renSwitches[] = {
     {"hd_characters", &g_ren.hdCharacters}, {"hd_karts", &g_ren.hdKarts},       {"hd_environment", &g_ren.hdEnvironment},
     {"hd_npcs", &g_ren.hdNpcs},             {"hd_textures", &g_ren.hdTextures}, {"hd_lighting", &g_ren.hdLighting},
     {"cartoon", &g_ren.cartoon}, {"hd_shadows", &g_ren.hdShadows},       {"hd_particles", &g_ren.hdParticles}, {"hd_interface", &g_ren.hdInterface},
-    {"vsync", &g_ren.vsync},                {"widescreen", &g_ren.widescreen},
+    {"fps60", &g_ren.fps60}, {"vsync", &g_ren.vsync},                {"widescreen", &g_ren.widescreen},
     {"hd_subpixel", &g_ren.hdSubpixel},
 };
 global_variable const char *const s_renProfileNames[] = {"low", "medium", "high", "ultra", "custom"};
@@ -105,6 +106,8 @@ float g_renDebugCam[7]; // [6] != 0: inspection camera of the test scripts
 int g_renFirstRun; // no renaissance.ini yet
 
 internal int Ren_Game_Cond(const char *name, int arg);
+internal void Ren_Game_TestLevel(int level);
+internal void Ren_Game_TestPodium(const char *text);
 internal u16 Ren_Game_AutopilotButtons(unsigned vblank);
 internal void Ren_Game_WriteTrace(FILE *f, unsigned frame);
 internal void Ren_Game_PlaceKart(float x, float y, float z, float tx, float tz);
@@ -254,6 +257,7 @@ void Ren_SaveConfig(void)
 	fprintf(f, "# profile = low | medium | high | ultra | custom  (custom = usa os valores abaixo; os demais os substituem)\n");
 	fprintf(f, "profile = %s\n", s_renProfileNames[g_ren.profile]);
 	fprintf(f, "# interruptores independentes da camada HD (1 = ligado, 0 = original)\n");
+	fprintf(f, "# fps60: 1 = 60 imagens por segundo; 0 = 30, como no original (a corrida e os tempos sao os mesmos)\n");
 	fprintf(f, "# vsync: 1 = quadros sincronizados com o monitor (sem travadas periodicas); 0 = relogio original do PS1 (59,82 Hz)\n");
 	for (unsigned i = 0; i < sizeof(s_renSwitches) / sizeof(s_renSwitches[0]); i++)
 	{
@@ -301,6 +305,9 @@ enum RenScriptOp
 	REN_OP_EXIT,
 	REN_OP_CAM,
 	REN_OP_KART,
+	REN_OP_LEVEL,
+	REN_OP_PODIUM,
+	REN_OP_ITEM,
 	REN_OP_AUTOPILOT,
 	REN_OP_TAPUNTIL,
 };
@@ -542,6 +549,18 @@ internal int Ren_LoadScript(const char *path)
 		{
 			Ren_ScriptPush(REN_OP_KART, pad, 0, 0, a1); // kart x,y,z,tx,tz: puts the first kart there, stopped, facing the target (collision tests)
 		}
+		else if (strcmp(op, "level") == 0)
+		{
+			Ren_ScriptPush(REN_OP_LEVEL, pad, atoi(a1), 0, NULL); // level N: loads any level in adventure mode (inspection)
+		}
+		else if (strcmp(op, "podium") == 0)
+		{
+			Ren_ScriptPush(REN_OP_PODIUM, pad, 0, 0, a1); // podium hub,first,second,third,prize model: award scene (inspection)
+		}
+		else if (strcmp(op, "item") == 0)
+		{
+			Ren_ScriptPush(REN_OP_ITEM, pad, atoi(a1), 0, NULL); // item N: puts this item in the first kart's hands (inspection)
+		}
 		else if (strcmp(op, "cam") == 0)
 		{
 			Ren_ScriptPush(REN_OP_CAM, pad, 0, 0, a1); // cam x,y,z,tx,ty,tz | cam off (inspection of the rebuilt world)
@@ -719,6 +738,25 @@ internal void Ren_Harness_Step(void)
 			break;
 		case REN_OP_TRACE:
 			s_rh.traceEnabled = cmd->a;
+			s_rh.pc++;
+			break;
+		case REN_OP_LEVEL:
+			Ren_Game_TestLevel(cmd->a);
+			s_rh.pc++;
+			break;
+		case REN_OP_PODIUM:
+			Ren_Game_TestPodium(cmd->text);
+			s_rh.pc++;
+			break;
+		case REN_OP_ITEM:
+			if (GAME_TRACKER != NULL && GAME_TRACKER->drivers[0] != NULL)
+			{
+				const int item = cmd->a % 100;
+				GAME_TRACKER->drivers[0]->heldItemID = (DriverHeldItem)item;
+				GAME_TRACKER->drivers[0]->numHeldItems = (item == 10 || item == 11) ? 3 : 0;
+				GAME_TRACKER->drivers[0]->numWumpas = (cmd->a >= 100) ? 10 : 0; // 100 + N: the stronger one
+				GAME_TRACKER->drivers[0]->itemRollTimer = 0;
+			}
 			s_rh.pc++;
 			break;
 		case REN_OP_KART:
@@ -943,8 +981,17 @@ void Ren_OnPresented(int fbo, int x, int y, int w, int h)
 
 	if (wantShot)
 	{
-		Ren_Harness_WriteShot(s_rh.pendingShot, s_rh.pixels, fullW, fullH);
-		s_rh.pendingShot[0] = '\0';
+		if (Ren_Mid_Drawing())
+		{
+			char name[160];
+			snprintf(name, sizeof(name), "%s_meio", s_rh.pendingShot);
+			Ren_Harness_WriteShot(name, s_rh.pixels, fullW, fullH);
+		}
+		else
+		{
+			Ren_Harness_WriteShot(s_rh.pendingShot, s_rh.pixels, fullW, fullH);
+			s_rh.pendingShot[0] = '\0';
+		}
 	}
 
 	if (wantDump)
@@ -953,8 +1000,8 @@ void Ren_OnPresented(int fbo, int x, int y, int w, int h)
 		{
 			char cmd[1024];
 			snprintf(cmd, sizeof(cmd),
-			         "ffmpeg -v error -y -f rawvideo -pix_fmt rgba -s %dx%d -r 30 -i - -vf vflip -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p '%s'",
-			         fullW & ~1, fullH & ~1, s_rh.dumpPath);
+			         "ffmpeg -v error -y -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i - -vf vflip -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p '%s'",
+			         fullW & ~1, fullH & ~1, (getenv("REN_60") != NULL && atoi(getenv("REN_60")) == 1) ? 60 : 30, s_rh.dumpPath);
 			s_rh.ffmpeg = popen(cmd, "w");
 			s_rh.dumpW = fullW;
 			s_rh.dumpH = fullH;

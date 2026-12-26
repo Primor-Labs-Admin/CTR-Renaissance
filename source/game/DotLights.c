@@ -29,6 +29,12 @@ enum
 void DotLights_Video(struct GameTracker *gGT, s32 red1, s32 red2, s32 red3, s32 green, s32 posY)
 {
 	s32 playerIndex;
+#ifdef CTR_NATIVE
+	if (Ren_Hud_Lights(red1, red2, red3, green, posY))
+	{
+		return;
+	}
+#endif
 	for (playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
 	{
 		struct PushBuffer *pb = &gGT->pushBuffer[playerIndex];

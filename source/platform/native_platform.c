@@ -379,6 +379,10 @@ void Platform_BeginFrame(void)
 	// and can force the host GL driver to block before the retail render-submit path.
 }
 
+global_variable int s_midShown;     // half-way picture of this step already shown
+global_variable int s_swapAtVBlank; // finished picture waiting in the back buffer
+internal void Platform_SwapPending(void);
+
 int Platform_BeginScene(void)
 {
 	if (s_platformBeginScene)
@@ -459,9 +463,49 @@ void Platform_EndScene(void)
 		NativeRenderer_PresentVRAMRect(activeDispEnv.disp.x, activeDispEnv.disp.y, activeDispEnv.disp.w, activeDispEnv.disp.h);
 	}
 	NativeRenderer_EndGpuFrame();
-	Native_DisplaySyncOnSwap();
-	NativeRenderer_SwapWindow();
+	if (s_midShown)
+	{
+		// the half-way picture is on the screen: this one is ready and goes at the next VBlank
+		s_midShown = 0;
+		s_swapAtVBlank = 1;
+		glFlush();
+	}
+	else
+	{
+		Native_DisplaySyncOnSwap();
+		NativeRenderer_SwapWindow();
+	}
+	Ren_Mid_StepDone();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
+}
+
+// NOTE(renaissance): draws the ordering table of one game step, twice with 60 pictures per second.
+void Platform_DrawStep(void *ot, void *drawEnv)
+{
+	Platform_SwapPending();
+	if (Ren_Mid_Begin())
+	{
+		DrawOTag(ot);
+		NativeRenderer_EndScene();
+		NativeRenderer_PresentMainTarget();
+		NativeRenderer_EndGpuFrame();
+		Native_DisplaySyncOnSwap();
+		NativeRenderer_SwapWindow();
+		Ren_Mid_End();
+		s_midShown = 1;
+		s_platformBeginScene = 0;
+		PutDrawEnv((DRAWENV *)drawEnv);
+	}
+	DrawOTag(ot);
+}
+
+internal void Platform_SwapPending(void)
+{
+	if (s_swapAtVBlank)
+	{
+		s_swapAtVBlank = 0;
+		NativeRenderer_SwapWindow();
+	}
 }
 
 // NOTE(aalhendi): Frame timing is handled by VSync() in the platform layer,
@@ -519,6 +563,7 @@ void Platform_PollHostEvents(void)
 		return;
 	}
 	inMenuLoop = 1;
+	Platform_SwapPending();
 	while (Ren_Menu_IsOpen())
 	{
 		// test hook: REN_MENU_AUTOCLOSE=N closes the menu after N held frames
@@ -1009,6 +1054,7 @@ internal void Native_WaitUntilVBlankTarget(void)
 
 internal void Native_EmitVBlank(void)
 {
+	Platform_SwapPending();
 	NativeRCnt_EmitVBlank();
 
 	if (vsync_callback != NULL)
