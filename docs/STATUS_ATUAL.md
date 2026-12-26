@@ -153,3 +153,7 @@ de modelos a pedir (ver `ASSETS_NECESSARIOS.md`).
 Os 16 conjuntos HD tocam as animações clássicas quadro a quadro (`source/renaissance/ren_pose.c`, arquivos `runtime/*.pose`,
 feitos por `tools/atores/poses_originais/`). Substitui clipes próprios, molas e cinemática inversa na corrida, garagem e pódio.
 `REN_NO_POSE=1` volta ao comportamento anterior; `REN_LOG_POSE=<arquivo>` grava as juntas. Tatu e sombrinhas do pódio refeitos.
+
+## 26/12 — Kart da Capivara Elétrica: pneus
+Pneus de trás sem a linha do corte nem as lascas (`tools/pneu_sem_emenda.py`: espelha a metade de fora no friso central) e borracha
+fosca em vez de metálica (`tools/borracha_fosca.py`). Aplicado no kart da versão de teste; os modelos em si não vêm neste repositório.
