@@ -1,7 +1,8 @@
 # Status atual — CTR Renaissance
 
 > A `main` está à frente da versão 0.0.2 baixável. Os modelos, texturas e sons HD novos (`assets_hd/`) não ficam no
-> repositório; sem eles, cada item volta sozinho ao visual clássico.
+> repositório; sem eles, cada item volta sozinho ao visual clássico. A exceção é a voz do Capivara Elétrica, em
+> `assets_src/voz_capivara/`.
 
 ## 25/12 (tarde e noite) — 60 quadros, placar, itens e voz da Capivara
 - **60 quadros por segundo** (`source/renaissance/ren_quadros.c`): quadros intermediários só no desenho; a simulação segue em 30.
