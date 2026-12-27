@@ -1,6 +1,6 @@
 # Crash Team Racer Renaissance
 
-[Português](README.md) | **English** | [☕ Support](#support-capivara-elétrica)
+[Português](README.md) | **English** | [YouTube](https://www.youtube.com/channel/UCi8FB1sZ6LGCeZde5kr2Xzw)
 
 A fan project that rebuilds the look of *Crash Team Racing* (PlayStation, 1999) in HD on PC, leaving the track layout, physics and pace untouched. One key switches between the original and the HD look mid-race.
 
@@ -50,13 +50,9 @@ On first launch, click "Preparar" to build the HD scenery. It took about 30 minu
 
 `Tab` switches the look, `Esc` opens the video options and `F11` toggles full screen. There is no Windows version yet.
 
-## Support Capivara Elétrica
+## Follow Capivara Elétrica
 
-If you enjoy my work, you can buy me a coffee. Support is optional: it goes to the creator and the channel, not to the
-game or its trademarks, and it unlocks nothing. The project stays free for everyone.
-
-- ☕ Ko-fi: <https://ko-fi.com/capivaraeletrica>
-- 🇧🇷 Pix (Brazil): `d15385fa-50a0-49a7-b07d-3de0e30ea5e9`
+News, behind the scenes and project videos on the channel: [YouTube · Capivara Elétrica](https://www.youtube.com/channel/UCi8FB1sZ6LGCeZde5kr2Xzw)
 
 ## Credits and licence
 

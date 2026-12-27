@@ -1,6 +1,6 @@
 # Crash Team Racer Renaissance
 
-**Português** | [English](README.en.md) | [☕ Apoie](#apoie-a-capivara-elétrica)
+**Português** | [English](README.en.md) | [YouTube](https://www.youtube.com/channel/UCi8FB1sZ6LGCeZde5kr2Xzw)
 
 Projeto de fã que refaz em alta definição o visual de *Crash Team Racing* (PlayStation, 1999), no PC, sem mexer no traçado, na física nem no ritmo da corrida. Uma tecla troca entre o visual original e o HD no meio da corrida.
 
@@ -153,13 +153,9 @@ As ferramentas que ampliam texturas do jogo trabalham sobre a imagem do seu disc
 
 Achou um defeito? Abra uma [issue](https://github.com/Primor-Labs-Admin/CTR-Renaissance/issues) dizendo sua distribuição, placa de vídeo, pista e o que aconteceu. Não anexe a imagem do disco.
 
-## Apoie a Capivara Elétrica
+## Acompanhe a Capivara Elétrica
 
-Se você gosta do meu trabalho, pode me pagar um café. O apoio é voluntário: vai para o criador e o canal, não para o
-jogo nem para as marcas dele, e não libera nada em troca. O projeto continua gratuito para todos.
-
-- 🇧🇷 Pix (chave aleatória): `d15385fa-50a0-49a7-b07d-3de0e30ea5e9`
-- ☕ Ko-fi: <https://ko-fi.com/capivaraeletrica>
+Novidades, bastidores e vídeos dos projetos no canal: [YouTube · Capivara Elétrica](https://www.youtube.com/channel/UCi8FB1sZ6LGCeZde5kr2Xzw)
 
 ## Créditos
 
