@@ -42,6 +42,9 @@ struct RenCageActor
 	u8 *hide; // RCG2: classic triangles replaced, in stream order
 	int moverCount;
 	struct RenCageMover *mover; // RCG3: mouths
+	int tawnaArms;              // podium girls (tawna1..4): procedural arm animation instead of twisted classic arms
+	RenVec3 armHinge[6];        // reference-frame hinges: S_R, E_R, W_R, S_L, E_L, W_L
+	RenVec3 handCenterL;        // reference-frame left hand grip on the umbrella shaft
 };
 
 struct RenCagePose
@@ -157,6 +160,56 @@ internal int Ren_Cage_Load(struct RenCageActor *a)
 		int slot = -1;
 		a->jointCount = (int)head[2];
 		a->cageVerts = (int)head[3];
+		if (strncmp(a->name, "tawna", 5) == 0 && head[2] >= 16)
+		{
+			static const u8 pairs[6][2] = {{1, 3}, {3, 4}, {4, 5}, {1, 9}, {9, 10}, {10, 11}};
+			RenVec3 sum[6] = {{0}};
+			int cnt[6] = {0};
+			RenVec3 handSum = RenV3(0.0f, 0.0f, 0.0f);
+			int handCnt = 0;
+			for (u32 i = 0; i < head[0]; i++)
+			{
+				float wj[16] = {0};
+				for (int k = 0; k < 4; k++)
+				{
+					if (verts[i].joints[k] < 16)
+					{
+						wj[verts[i].joints[k]] += verts[i].weights[k];
+					}
+				}
+				const RenVec3 pt = RenV3(verts[i].pos[0], verts[i].pos[1], verts[i].pos[2]);
+				for (int h = 0; h < 6; h++)
+				{
+					if (wj[pairs[h][0]] > 0.15f && wj[pairs[h][1]] > 0.15f)
+					{
+						sum[h] = RenV3Add(sum[h], pt);
+						cnt[h]++;
+					}
+				}
+				if (wj[11] > 0.5f)
+				{
+					handSum = RenV3Add(handSum, pt);
+					handCnt++;
+				}
+			}
+			int allOk = (handCnt > 0);
+			for (int h = 0; h < 6; h++)
+			{
+				if (cnt[h] > 0)
+				{
+					a->armHinge[h] = RenV3Scale(sum[h], 1.0f / (float)cnt[h]);
+				}
+				else
+				{
+					allOk = 0;
+				}
+			}
+			if (allOk)
+			{
+				a->handCenterL = RenV3Scale(handSum, 1.0f / (float)handCnt);
+				a->tawnaArms = 1;
+			}
+		}
 		a->model.nodeCount = 1;
 		Ren_Model_ComputeTangents(verts, (int)head[0], idx, (int)head[1]);
 		Ren_Scene_UploadMesh(&a->model, verts, (int)head[0], idx, (int)head[1], 0);
@@ -549,6 +602,10 @@ int Ren_Rider_Pose(int rider, const struct InstDrawPerPlayer *idpp, struct RenIt
 	item->riderPosed = 1;
 	item->riderYaw = RenClamp(atan2f(rel.m[8], rel.m[10]), -1.2f, 1.2f);
 	item->riderPitch = RenClamp(-asinf(RenClamp(rel.m[9], -1.0f, 1.0f)), -0.55f, 0.55f);
+	if (r->boss == 1 && item->set == 11) // Komodo Joe's race.0 head pose has a +1.07 rad forward pitch baked in
+	{
+		item->riderPitch -= 1.05f;
+	}
 	item->riderRoll = (r->boss == 1) ? RenClamp(atan2f(rel.m[1], rel.m[5]), -0.6f, 0.6f) : 0.0f;
 	return 1;
 }
@@ -691,6 +748,61 @@ int Ren_Cage_Submit(int actor, const struct Model *model, const struct InstDrawP
 		d = RenV3Len(RenV3(c[0][0] - c[1][0], c[0][1] - c[1][1], c[0][2] - c[1][2]));
 		at = RenClamp((d - m->d0) / (m->d1 - m->d0), 0.0f, 1.0f);
 		p->joint[m->joint] = RenM4Mul(p->joint[m->parent], RenM4Translate(RenV3(m->slide[0] * at, m->slide[1] * at, m->slide[2] * at)));
+	}
+	if (a->tawnaArms)
+	{
+		// Replace the twisted classic arm transforms of tawna1..4 with clean hierarchical 2-bone IK
+		// parented to the chest (bone 1): right arm waves cheerfully, left arm holds the umbrella handle.
+		const RenMat4 chest = p->joint[1];
+		const RenMat4 chestInv = RenM4InverseAffine(chest);
+		const RenVec3 sR = a->armHinge[0], eR = a->armHinge[1], wR = a->armHinge[2];
+		const RenVec3 sL = a->armHinge[3], eL = a->armHinge[4], wL = a->armHinge[5];
+		const RenVec3 rightAxis = RenV3Norm(RenV3Sub(sL, sR));
+		const RenVec3 upAxis = RenV3Norm(RenV3Sub(RenV3(0.0f, 1.0f, 0.0f), RenV3Scale(rightAxis, rightAxis.y)));
+		const RenVec3 fwdAxis = RenV3Norm(RenV3Cross(rightAxis, upAxis));
+		const float waveT = (float)s_renGameFrame * 0.14f;
+		// Right arm: natural raised cheer/wave out to her right side (parallel to camera, clear silhouette)
+		const RenVec3 targetR = RenV3Add(
+		    RenV3Add(sR, RenV3Scale(rightAxis, -(32.0f + 9.0f * sinf(waveT)))),
+		    RenV3Add(RenV3Scale(upAxis, 30.0f + 5.0f * cosf(waveT)), RenV3Scale(fwdAxis, 2.0f)));
+		const RenVec3 poleR = RenV3Add(RenV3Add(RenV3Scale(rightAxis, -0.75f), RenV3Scale(upAxis, -0.65f)), RenV3Scale(fwdAxis, 0.05f));
+		// Left arm: track the umbrella handle grip (bone 15) with a relaxed downward elbow bend
+		const RenVec3 gripNow = RenM4Point(p->joint[15], a->handCenterL);
+		const RenVec3 targetL = RenM4Point(chestInv, gripNow);
+		const RenVec3 poleL = RenV3Add(RenV3Add(RenV3Scale(rightAxis, 0.55f), RenV3Scale(upAxis, -0.82f)), RenV3Scale(fwdAxis, -0.15f));
+		const RenVec3 S[2] = {sR, sL}, E[2] = {eR, eL}, W[2] = {wR, wL}, Tgt[2] = {targetR, targetL}, Pole[2] = {poleR, poleL};
+		const int idx[2][3] = {{3, 4, 5}, {9, 10, 11}};
+		for (int arm = 0; arm < 2; arm++)
+		{
+			const float l1 = fmaxf(RenV3Len(RenV3Sub(E[arm], S[arm])), 1.0f);
+			const float l2 = fmaxf(RenV3Len(RenV3Sub(W[arm], E[arm])), 1.0f);
+			const RenVec3 toT = RenV3Sub(Tgt[arm], S[arm]);
+			const float d = RenClamp(RenV3Len(toT), fabsf(l1 - l2) + 1.0f, (l1 + l2) * 0.96f);
+			const RenVec3 dir = RenV3Norm(toT);
+			const float cosA = RenClamp((l1 * l1 + d * d - l2 * l2) / (2.0f * l1 * d), -1.0f, 1.0f);
+			const float sinA = sqrtf(fmaxf(0.0f, 1.0f - cosA * cosA));
+			RenVec3 side = RenV3Sub(Pole[arm], RenV3Scale(dir, RenV3Dot(Pole[arm], dir)));
+			side = (RenV3Len(side) > 1e-4f) ? RenV3Norm(side) : RenV3(0.0f, -1.0f, 0.0f);
+			const RenVec3 e2 = RenV3Add(RenV3Add(S[arm], RenV3Scale(dir, l1 * cosA)), RenV3Scale(side, l1 * sinA));
+			const RenVec3 w2 = RenV3Add(S[arm], RenV3Scale(dir, d));
+			const RenQuat q1 = RenQFromTo(RenV3Sub(E[arm], S[arm]), RenV3Sub(e2, S[arm]));
+			const RenMat4 r1 = RenM4FromTRS(RenV3(0.0f, 0.0f, 0.0f), q1, RenV3(1.0f, 1.0f, 1.0f));
+			const RenMat4 mUp = RenM4Mul(RenM4Mul(RenM4Translate(S[arm]), r1), RenM4Translate(RenV3Scale(S[arm], -1.0f)));
+			const RenVec3 w1 = RenM4Point(mUp, W[arm]);
+			const RenQuat q2 = RenQFromTo(RenV3Sub(w1, e2), RenV3Sub(w2, e2));
+			const RenMat4 r2 = RenM4FromTRS(RenV3(0.0f, 0.0f, 0.0f), q2, RenV3(1.0f, 1.0f, 1.0f));
+			const RenMat4 mFore = RenM4Mul(RenM4Mul(RenM4Mul(RenM4Translate(e2), r2), RenM4Translate(RenV3Scale(e2, -1.0f))), mUp);
+			RenMat4 mHand = mFore;
+			if (arm == 0)
+			{
+				const RenQuat qw = RenQAxisAngle(fwdAxis, 0.25f * sinf(waveT - 0.6f));
+				const RenMat4 rw = RenM4FromTRS(RenV3(0.0f, 0.0f, 0.0f), qw, RenV3(1.0f, 1.0f, 1.0f));
+				mHand = RenM4Mul(RenM4Mul(RenM4Mul(RenM4Translate(w2), rw), RenM4Translate(RenV3Scale(w2, -1.0f))), mFore);
+			}
+			p->joint[idx[arm][0]] = RenM4Mul(chest, mUp);
+			p->joint[idx[arm][1]] = RenM4Mul(chest, mFore);
+			p->joint[idx[arm][2]] = RenM4Mul(chest, mHand);
+		}
 	}
 	return slot;
 }

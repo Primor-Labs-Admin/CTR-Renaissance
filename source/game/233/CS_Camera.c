@@ -284,7 +284,11 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		s32 rewardId;
 
 		if (((tapped & BTN_START) == 0) && ((cs_cutsceneState == CS_CAMERA_PAN || (tapped & (BTN_START | BTN_CROSS_one)) == 0)) &&
-		    ((modeFlags & VEH_FREEZE_PODIUM) != 0))
+		    ((modeFlags & VEH_FREEZE_PODIUM) != 0)
+#ifdef CTR_NATIVE
+		    && !Ren_Game_SkipPodiumForBoss()
+#endif
+		)
 		{
 			return;
 		}

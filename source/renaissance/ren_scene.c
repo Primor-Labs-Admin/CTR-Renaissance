@@ -82,6 +82,10 @@ global_variable struct
 	struct RenSceneInst *inst;
 	int instCount;
 	int activeThisFrame; // scenery drawn in the current viewport: PSX depth test on
+	GLuint shadowTex, shadowFbo, shadowProg;
+	GLint shadowMvpU, shadowWorldU;
+	RenMat4 shadowMat;
+	int shadowReady;
 } s_scene = {-1, 0};
 
 u32 g_renSceneReplace; // PSX geometry classes the scenery replaces
@@ -729,19 +733,20 @@ int Ren_Scene_Active(void)
 
 internal void Ren_Scene_Program(const float *view9, const float *cam, RenMat4 proj)
 {
+	const struct RenEnvLight env = Ren_EnvLight_ForLevel(s_scene.level);
 	const RenVec3 up = RenV3(0, 1, 0); // level space: +Y up
-	const RenVec3 sun = RenV3Norm(RenV3(-0.35f, 0.85f, 0.40f));
-	const RenVec3 fill = RenV3Norm(RenV3(0.5f, 0.4f, -0.6f));
+	const RenVec3 sun = RenV3Norm(RenV3(env.sun[0], env.sun[1], env.sun[2]));
+	const RenVec3 fill = RenV3Norm(RenV3(-env.sun[0], 0.45f, -env.sun[2]));
 	glUseProgram(s_renPbrProg);
 	glUniformMatrix3fv(s_renU.view, 1, GL_FALSE, view9);
 	glUniform3fv(s_renU.camPos, 1, cam);
 	glUniformMatrix4fv(s_renU.proj, 1, GL_FALSE, proj.m);
 	glUniform3f(s_renU.keyDir, sun.x, sun.y, sun.z);
-	glUniform3f(s_renU.keyColor, 2.6f, 2.35f, 2.05f);
+	glUniform3f(s_renU.keyColor, env.key[0] * 0.88f, env.key[1] * 0.88f, env.key[2] * 0.88f);
 	glUniform3f(s_renU.fillDir, fill.x, fill.y, fill.z);
-	glUniform3f(s_renU.fillColor, 0.35f, 0.40f, 0.55f);
-	glUniform3f(s_renU.sky, 0.62f, 0.70f, 0.92f);
-	glUniform3f(s_renU.ground, 0.42f, 0.36f, 0.28f);
+	glUniform3f(s_renU.fillColor, env.fill[0] * 0.72f, env.fill[1] * 0.72f, env.fill[2] * 0.72f);
+	glUniform3f(s_renU.sky, env.sky[0] * 0.90f, env.sky[1] * 0.90f, env.sky[2] * 0.90f);
+	glUniform3f(s_renU.ground, env.ground[0] * 0.92f, env.ground[1] * 0.92f, env.ground[2] * 0.92f);
 	glUniform3f(s_renU.up, up.x, up.y, up.z);
 	glUniform3f(s_renU.tint, 1.0f, 1.0f, 1.0f);
 	glUniform1f(s_renU.exposure, 1.0f);
@@ -751,7 +756,181 @@ internal void Ren_Scene_Program(const float *view9, const float *cam, RenMat4 pr
 	glUniform1f(s_renU.shadow, 0.0f);
 	glUniform1f(s_renU.kart, 0.0f);
 	glUniform1i(s_renU.skinned, 0);
+	glUniform4f(s_renU.fogCol, g_renLook.fog[0], g_renLook.fog[1], g_renLook.fog[2], g_renLook.fog[3]);
+	glUniform4f(s_renU.fogRange, g_renLook.fogStart, g_renLook.fogEnd, 0.65f, 0.00010f);
 
+}
+
+internal void Ren_Scene_EnsureShadow(void)
+{
+	GLint prevFbo = 0, prevTex = 0;
+	if (s_scene.shadowProg != 0 && s_scene.shadowFbo != 0)
+	{
+		return;
+	}
+	s_scene.shadowProg = Ren_Hd_Compile(
+	    "#version 330 core\nlayout(location=0) in vec3 aPos;\nuniform mat4 uLightVP;\nuniform mat4 uWorld;\nvoid main(){ gl_Position = uLightVP * uWorld * vec4(aPos, 1.0); }",
+	    "#version 330 core\nvoid main(){}");
+	if (s_scene.shadowProg == 0)
+	{
+		return;
+	}
+	s_scene.shadowMvpU = glGetUniformLocation(s_scene.shadowProg, "uLightVP");
+	s_scene.shadowWorldU = glGetUniformLocation(s_scene.shadowProg, "uWorld");
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+	glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTex);
+	glGenTextures(1, &s_scene.shadowTex);
+	glBindTexture(GL_TEXTURE_2D, s_scene.shadowTex);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 1024, 1024, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+	glGenFramebuffers(1, &s_scene.shadowFbo);
+	glBindFramebuffer(GL_FRAMEBUFFER, s_scene.shadowFbo);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, s_scene.shadowTex, 0);
+	glDrawBuffer(GL_NONE);
+	glReadBuffer(GL_NONE);
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+	glBindTexture(GL_TEXTURE_2D, (GLuint)prevTex);
+}
+
+internal void Ren_Scene_RenderShadow(const float *view9, const float *cam)
+{
+	const struct RenEnvLight env = Ren_EnvLight_ForLevel(s_scene.level);
+	const RenVec3 sun = RenV3Norm(RenV3(env.sun[0], env.sun[1], env.sun[2]));
+	const RenVec3 fwd = RenV3(view9[2], view9[5], view9[8]);
+	// Center ortho shadow box ahead of the camera; snap to texel grid to prevent edge shimmer.
+	const float halfSize = 2600.0f, zRange = 4800.0f;
+	const float texel = (2.0f * halfSize) / 1024.0f;
+	RenVec3 center = RenV3Add(RenV3(cam[0], cam[1], cam[2]), RenV3Scale(fwd, 950.0f));
+	const RenVec3 side = RenV3Norm(RenV3Cross(RenV3(0.0f, 1.0f, 0.0f), sun));
+	const RenVec3 up = RenV3Cross(sun, side);
+	float sx, sy, sz;
+	RenMat4 m = RenM4Identity();
+	GLint prevFbo = 0, prevVp[4] = {0}, prevSc[4] = {0};
+	GLboolean prevScissor = glIsEnabled(GL_SCISSOR_TEST);
+
+	s_scene.shadowReady = 0;
+	if (!g_ren.hdShadows || !g_ren.shadows)
+	{
+		return;
+	}
+	Ren_Scene_EnsureShadow();
+	if (s_scene.shadowFbo == 0 || s_scene.shadowProg == 0)
+	{
+		return;
+	}
+	sx = floorf(RenV3Dot(center, side) / texel) * texel;
+	sy = floorf(RenV3Dot(center, up) / texel) * texel;
+	sz = RenV3Dot(center, sun);
+	center = RenV3Add(RenV3Add(RenV3Scale(side, sx), RenV3Scale(up, sy)), RenV3Scale(sun, sz));
+
+	// Ortho light VP (column-major): maps world -> NDC [-1, 1]^3
+	m.m[0] = side.x / halfSize;
+	m.m[4] = side.y / halfSize;
+	m.m[8] = side.z / halfSize;
+	m.m[12] = -RenV3Dot(center, side) / halfSize;
+	m.m[1] = up.x / halfSize;
+	m.m[5] = up.y / halfSize;
+	m.m[9] = up.z / halfSize;
+	m.m[13] = -RenV3Dot(center, up) / halfSize;
+	m.m[2] = -sun.x / zRange;
+	m.m[6] = -sun.y / zRange;
+	m.m[10] = -sun.z / zRange;
+	m.m[14] = RenV3Dot(center, sun) / zRange;
+	m.m[15] = 1.0f;
+	s_scene.shadowMat = m;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+	glGetIntegerv(GL_VIEWPORT, prevVp);
+	glGetIntegerv(GL_SCISSOR_BOX, prevSc);
+	glBindFramebuffer(GL_FRAMEBUFFER, s_scene.shadowFbo);
+	glViewport(0, 0, 1024, 1024);
+	glDisable(GL_SCISSOR_TEST);
+	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LEQUAL);
+	glDepthMask(GL_TRUE);
+	glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+	glClearDepth(1.0);
+	glClear(GL_DEPTH_BUFFER_BIT);
+	glEnable(GL_POLYGON_OFFSET_FILL);
+	glPolygonOffset(2.5f, 4.0f);
+	glEnable(GL_CULL_FACE);
+	glCullFace(GL_BACK);
+	glFrontFace(GL_CCW);
+
+	glUseProgram(s_scene.shadowProg);
+	glUniformMatrix4fv(s_scene.shadowMvpU, 1, GL_FALSE, m.m);
+	{
+		const RenMat4 ident = RenM4Identity();
+		glUniformMatrix4fv(s_scene.shadowWorldU, 1, GL_FALSE, ident.m);
+		for (int p = 0; p < s_scene.meshes.primCount; p++)
+		{
+			const struct RenPrim *pr = &s_scene.meshes.prims[p];
+			if (pr->twoSided)
+			{
+				glDisable(GL_CULL_FACE);
+			}
+			glBindVertexArray(pr->vao);
+			glDrawElements(GL_TRIANGLES, pr->indexCount, GL_UNSIGNED_INT, NULL);
+			if (pr->twoSided)
+			{
+				glEnable(GL_CULL_FACE);
+			}
+		}
+		for (int i = 0; i < s_scene.instCount; i++)
+		{
+			const struct RenSceneInst *in = &s_scene.inst[i];
+			struct RenSceneProp *pr = Ren_Scene_Prop(in->prop);
+			if (pr->state != 1 || RenV3Len(RenV3Sub(in->center, center)) > halfSize + in->radius + 600.0f)
+			{
+				continue;
+			}
+			const struct RenModel *mdl = pr->lod[0].loaded ? &pr->lod[0] : &pr->model;
+			const RenMat4 *loc = pr->lod[0].loaded ? pr->lodLocal[0] : pr->primLocal;
+			for (int p = 0; p < mdl->primCount; p++)
+			{
+				const RenMat4 w = RenM4Mul(in->world, loc[p]);
+				glUniformMatrix4fv(s_scene.shadowWorldU, 1, GL_FALSE, w.m);
+				glBindVertexArray(mdl->prims[p].vao);
+				glDrawElements(GL_TRIANGLES, mdl->prims[p].indexCount, GL_UNSIGNED_INT, NULL);
+			}
+		}
+	}
+	glDisable(GL_POLYGON_OFFSET_FILL);
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+	glViewport(prevVp[0], prevVp[1], prevVp[2], prevVp[3]);
+	if (prevScissor)
+	{
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(prevSc[0], prevSc[1], prevSc[2], prevSc[3]);
+	}
+	s_scene.shadowReady = 1;
+}
+
+internal int Ren_Scene_ShadowActive(void)
+{
+	return s_scene.activeThisFrame && s_scene.shadowReady && !Ren_World_Active();
+}
+
+internal void Ren_Scene_BindShadow(int enable)
+{
+	if (enable && s_scene.shadowReady && s_scene.shadowTex != 0)
+	{
+		glActiveTexture(GL_TEXTURE0 + REN_TEX_UNIT0 + 9);
+		glBindTexture(GL_TEXTURE_2D, s_scene.shadowTex);
+		glActiveTexture(GL_TEXTURE0);
+		glUniformMatrix4fv(s_renU.sceneShadowMat, 1, GL_FALSE, s_scene.shadowMat.m);
+		glUniform1i(s_renU.sceneShadowOn, 1);
+	}
+	else
+	{
+		glUniform1i(s_renU.sceneShadowOn, 0);
+	}
 }
 
 // Draws the scenery for one viewport; leaves its depth in the depth buffer.
@@ -767,8 +946,10 @@ internal void Ren_Scene_Draw(const struct RenItem *item)
 	}
 	Ren_Hd_ViewOf(item, view9, cam);
 	proj = Ren_Hd_Projection(item, REN_SCENE_NEAR, REN_SCENE_FAR);
+	Ren_Scene_RenderShadow(view9, cam);
 
 	Ren_Scene_Program(view9, cam, proj);
+	Ren_Scene_BindShadow(1);
 	glEnable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LEQUAL);
 	glDepthMask(GL_TRUE);

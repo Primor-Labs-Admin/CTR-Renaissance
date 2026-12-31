@@ -24,6 +24,7 @@ enum
 	REN_HUD_FRONT = 217,
 	REN_ACTOR_CAGE = 202, // HD actor that follows a classic model (renaissance/ren_cage.c)
 	REN_ACTOR_PROP = 201, // game instance drawn with an original HD prop (renaissance/ren_scene.c)
+	REN_ACTOR_FLAME = 203, // volumetric HD turbo exhaust flame
 };
 
 struct RenActorInput
@@ -71,6 +72,9 @@ struct RenItem
 	int isGhost;
 	int transparent;
 	int screenSpace;
+	int inMud;
+	int levelID;
+	float envLight[3]; // local track light probe from vertex colors under the kart (1,1,1 = neutral)
 	int stage; // driver on the turntable of the HD selection (own viewport)
 	float stageSlide;
 	float world[3][4];
@@ -93,6 +97,8 @@ struct RenItem
 
 struct RenItem;
 internal void Ren_Scene_Draw(const struct RenItem *item);
+internal void Ren_Scene_BindShadow(int enable);
+internal int Ren_Scene_ShadowActive(void);
 internal RenMat4 Ren_Mid_Mat(RenMat4 a, RenMat4 b);
 internal void Ren_Scene_DrawPropActor(const struct RenItem *item);
 internal void Ren_Select_Draw(const struct RenItem *item);
@@ -193,9 +199,76 @@ struct RenActor
 	RenMat4 bodyLocal; // sprung mass (body, engine, seat, driver) relative to the wheels
 	float roll;
 	float rollVel;
+	float envLight[3];
+	float envLightVel[3];
+	int envLightInit;
 	int poseValid;
 	int classicPose; // this frame came from the original animation
 };
+
+// Per-level atmosphere & directional lighting palette (tracks 0..17, arenas 18..24, hubs 25..29, garage 40).
+struct RenEnvLight
+{
+	float sun[3];
+	float key[3];
+	float fill[3];
+	float sky[3];
+	float ground[3];
+};
+
+internal struct RenEnvLight Ren_EnvLight_ForLevel(int level)
+{
+	local_persist const struct RenEnvLight def = {{-0.35f, 0.85f, 0.40f}, {2.95f, 2.75f, 2.48f}, {0.52f, 0.54f, 0.60f}, {0.72f, 0.76f, 0.86f}, {0.44f, 0.38f, 0.30f}};
+	switch (level)
+	{
+	case 0:  // Dingo Canyon (warm desert sun)
+	case 23: // Rocky Road
+		return (struct RenEnvLight){{-0.42f, 0.82f, 0.38f}, {3.20f, 2.65f, 2.00f}, {0.58f, 0.46f, 0.40f}, {0.84f, 0.72f, 0.60f}, {0.56f, 0.38f, 0.24f}};
+	case 1:  // Dragon Mines (deep cavern blue + warm torch bounce)
+		return (struct RenEnvLight){{-0.25f, 0.90f, 0.35f}, {2.45f, 1.95f, 1.45f}, {0.35f, 0.46f, 0.68f}, {0.42f, 0.50f, 0.74f}, {0.42f, 0.30f, 0.22f}};
+	case 2:  // Blizzard Bluff
+	case 12: // Polar Pass
+	case 28: // Glacier Park
+		return (struct RenEnvLight){{-0.35f, 0.82f, 0.45f}, {2.75f, 2.88f, 3.10f}, {0.48f, 0.62f, 0.82f}, {0.68f, 0.82f, 0.98f}, {0.50f, 0.58f, 0.68f}};
+	case 3:  // Crash Cove
+	case 21: // Skull Rock
+	case 26: // N. Sanity Beach
+		return (struct RenEnvLight){{-0.35f, 0.85f, 0.40f}, {3.10f, 2.85f, 2.40f}, {0.50f, 0.60f, 0.72f}, {0.68f, 0.82f, 0.96f}, {0.52f, 0.44f, 0.32f}};
+	case 4:  // Tiger Temple
+	case 5:  // Papu's Pyramid
+	case 19: // Rampage Ruins
+	case 27: // The Lost Ruins
+		return (struct RenEnvLight){{-0.30f, 0.88f, 0.36f}, {3.00f, 2.68f, 2.05f}, {0.44f, 0.56f, 0.42f}, {0.72f, 0.78f, 0.62f}, {0.44f, 0.42f, 0.24f}};
+	case 6:  // Roo's Tubes (underwater teal-cyan)
+		return (struct RenEnvLight){{-0.20f, 0.92f, 0.34f}, {2.25f, 2.75f, 2.95f}, {0.32f, 0.62f, 0.72f}, {0.38f, 0.76f, 0.88f}, {0.26f, 0.48f, 0.50f}};
+	case 7:  // Hot Air Skyway (golden sunset)
+		return (struct RenEnvLight){{-0.50f, 0.72f, 0.48f}, {3.25f, 2.48f, 1.95f}, {0.62f, 0.48f, 0.66f}, {0.88f, 0.66f, 0.68f}, {0.50f, 0.36f, 0.32f}};
+	case 8:  // Sewer Speedway (reddish brick + damp green underground)
+		return (struct RenEnvLight){{-0.28f, 0.88f, 0.38f}, {2.70f, 1.85f, 1.55f}, {0.38f, 0.56f, 0.36f}, {0.58f, 0.38f, 0.36f}, {0.30f, 0.40f, 0.24f}};
+	case 9:  // Mystery Caves (warm orange lava glow)
+		return (struct RenEnvLight){{-0.30f, 0.86f, 0.40f}, {3.10f, 2.15f, 1.38f}, {0.48f, 0.36f, 0.52f}, {0.56f, 0.40f, 0.44f}, {0.68f, 0.34f, 0.14f}};
+	case 10: // Cortex Castle (stormy violet moonlight)
+	case 18: // Nitro Court
+	case 29: // Citadel City
+		return (struct RenEnvLight){{-0.35f, 0.84f, 0.42f}, {2.35f, 2.15f, 2.75f}, {0.48f, 0.38f, 0.64f}, {0.52f, 0.44f, 0.76f}, {0.36f, 0.28f, 0.38f}};
+	case 11: // N. Gin Labs (cool metallic + acid green bounce)
+	case 24: // Lab Basement
+		return (struct RenEnvLight){{-0.30f, 0.88f, 0.36f}, {2.65f, 2.80f, 2.65f}, {0.38f, 0.62f, 0.44f}, {0.52f, 0.68f, 0.62f}, {0.34f, 0.52f, 0.30f}};
+	case 13: // Oxide Station (crisp neon space station)
+		return (struct RenEnvLight){{-0.32f, 0.86f, 0.38f}, {2.80f, 2.65f, 2.95f}, {0.56f, 0.40f, 0.68f}, {0.58f, 0.50f, 0.80f}, {0.38f, 0.34f, 0.44f}};
+	case 14: // Coco Park
+	case 20: // Parking Lot
+	case 22: // The North Bowl
+	case 25: // Gem Stone Valley
+		return (struct RenEnvLight){{-0.36f, 0.85f, 0.38f}, {3.10f, 2.92f, 2.60f}, {0.52f, 0.60f, 0.70f}, {0.72f, 0.84f, 0.98f}, {0.42f, 0.48f, 0.30f}};
+	case 15: // Tiny Arena
+	case 16: // Slide Coliseum
+	case 17: // Turbo Track
+		return (struct RenEnvLight){{-0.34f, 0.88f, 0.34f}, {3.05f, 2.88f, 2.55f}, {0.52f, 0.54f, 0.66f}, {0.64f, 0.70f, 0.86f}, {0.46f, 0.36f, 0.28f}};
+	default:
+		return def;
+	}
+}
 
 struct RenAssets
 {
@@ -281,7 +354,7 @@ global_variable GLuint s_renDefaultTex[REN_TEX_COUNT];
 global_variable struct
 {
 	GLint world, view, camPos, proj, joints, skinned, base, normal, orm, fx, keyDir, keyColor, fillDir, fillColor, sky, ground, up, alpha, tint, exposure,
-	    aoFloor, shadow, toon, kart, mat, mLayer, mScale;
+	    aoFloor, shadow, toon, kart, mat, mLayer, mScale, sceneShadow, sceneShadowMat, sceneShadowOn, fogCol, fogRange;
 } s_renU;
 
 // frame statistics (reset every presented frame)
@@ -480,6 +553,24 @@ global_variable const char s_renPbrFs[] =
     // 3 = the track's own textures, enlarged (ren_scene.c): colour+cut-out; normal xy + roughness
     "uniform sampler2DArray uTBase;\n"
     "uniform sampler2DArray uTNrm;\n"
+    "uniform sampler2DShadow uSceneShadow;\n"
+    "uniform mat4 uSceneShadowMat;\n"
+    "uniform int uSceneShadowOn;\n"
+    "uniform vec4 uFogCol;\n"
+    "uniform vec4 uFogRange;\n" // x start, y end, z sunGlow, w heightScale
+    "float sceneVis(vec3 wp, vec3 gn){\n"
+    "  if (uSceneShadowOn == 0) return 1.0;\n"
+    "  vec4 sp = uSceneShadowMat * vec4(wp + gn * 14.0, 1.0);\n"
+    "  vec3 sc = sp.xyz * 0.5 + 0.5;\n"
+    "  float edge = smoothstep(0.80, 0.98, max(abs(sc.x - 0.5), abs(sc.y - 0.5)) * 2.0);\n"
+    "  if (sc.z >= 1.0 || sc.z <= 0.0 || edge >= 1.0) return 1.0;\n"
+    "  float tx = 1.0 / 1024.0, b = 0.0022;\n"
+    "  float s = texture(uSceneShadow, vec3(sc.xy + vec2(-tx, -tx), sc.z - b))\n"
+    "          + texture(uSceneShadow, vec3(sc.xy + vec2( tx, -tx), sc.z - b))\n"
+    "          + texture(uSceneShadow, vec3(sc.xy + vec2(-tx,  tx), sc.z - b))\n"
+    "          + texture(uSceneShadow, vec3(sc.xy + vec2( tx,  tx), sc.z - b));\n"
+    "  return mix(s * 0.25, 1.0, edge);\n"
+    "}\n"
     "uniform sampler2D uNormal;\n"
     "uniform sampler2D uOrm;\n"
     "uniform sampler2D uFx;\n"
@@ -500,6 +591,19 @@ global_variable const char s_renPbrFs[] =
     "uniform float uToon;\n"
     "uniform float uKart;\n"
     "out vec4 oColor;\n"
+    "vec3 applyAtmos(vec3 c, vec3 wp){\n"
+    "  if (uFogCol.a <= 0.001) return c;\n"
+    "  vec3 diff = wp - uCamPos;\n"
+    "  float d = length(diff);\n"
+    "  float t = clamp((d - uFogRange.x) / max(uFogRange.y - uFogRange.x, 1.0), 0.0, 1.0);\n"
+    "  float f = 1.0 - exp(-t * t * 2.4);\n"
+    "  float hAtten = clamp(1.0 - max(wp.y - uCamPos.y, 0.0) * uFogRange.w, 0.45, 1.15);\n"
+    "  f = clamp(f * uFogCol.a * hAtten, 0.0, 0.88);\n"
+    "  vec3 vd = diff / max(d, 1.0);\n"
+    "  float sunAmt = pow(max(dot(vd, normalize(uKeyDir)), 0.0), 6.0) * uFogRange.z;\n"
+    "  vec3 fogLin = pow(max(uFogCol.rgb, vec3(0.0)), vec3(2.2)) + uKeyColor * sunAmt * 0.22;\n"
+    "  return mix(c, fogLin, f);\n"
+    "}\n"
     "const float PI = 3.14159265;\n"
     "float ggxD(float nh, float a){ float a2 = a * a; float d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d + 1e-6); }\n"
     "float smithV(float nv, float nl, float a){ float k = a * 0.5 + 1e-4; return 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k)); }\n"
@@ -579,13 +683,15 @@ global_variable const char s_renPbrFs[] =
     "  float hn = pow(dot(n, uKeyDir) * 0.5 + 0.5, 1.5), hg = pow(dot(gn, uKeyDir) * 0.5 + 0.5, 1.5);\n"
     "  float rel = clamp((0.25 + hn) / (0.25 + hg), 0.35, 1.8);\n"
     "  float ao = mix(1.0, dorm.r, 0.7 * k);\n"
-    "  vec3 c = base * baked * rel * ao * (0.90 + 0.22 * hg);\n"
+    "  float vis = sceneVis(vWorldPos, gn);\n"
+    "  vec3 c = base * baked * rel * ao * (0.90 + 0.22 * hg) * mix(0.58, 1.0, vis);\n"
     "  float rough = clamp(mix(tn.b, dorm.g, 0.4 * k), 0.2, 1.0), a = rough * rough;\n"
     "  vec3 h = normalize(v + uKeyDir); float nl = max(dot(n, uKeyDir), 0.0), nv = max(dot(n, v), 1e-3);\n"
     "  vec3 lit = min(baked, vec3(1.3));\n"
-    "  c += lit * fresnel(vec3(0.04), max(dot(v, h), 0.0)) * ggxD(max(dot(n, h), 0.0), a) * smithV(nv, nl, a) * nl * 1.6;\n"
+    "  c += lit * fresnel(vec3(0.04), max(dot(v, h), 0.0)) * ggxD(max(dot(n, h), 0.0), a) * smithV(nv, nl, a) * nl * 1.6 * vis;\n"
     "  c += lit * envColor(reflect(-v, n), rough) * (0.02 + 0.22 * pow(1.0 - nv, 5.0)) * (1.0 - rough) * ao;\n"
     "  c = max(mix(vec3(dot(c, lw)), c, 1.10), vec3(0.0));\n"
+    "  c = applyAtmos(c, vWorldPos);\n"
     "  return vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);\n"
     "}\n"
     "void main(){\n"
@@ -648,7 +754,8 @@ global_variable const char s_renPbrFs[] =
     "  float nv = max(dot(n, v), 1e-3);\n"
     "  vec3 f0 = mix(vec3(0.04), base, metal);\n"
     "  vec3 diff = base * (1.0 - metal);\n"
-    "  vec3 c = lightTerm(n, v, uKeyDir, uKeyColor, diff, f0, rough, sheen, coat);\n"
+    "  float vis = sceneVis(vWorldPos, normalize(vNrm));\n"
+    "  vec3 c = lightTerm(n, v, uKeyDir, uKeyColor, diff, f0, rough, sheen, coat) * mix(0.42, 1.0, vis);\n"
     "  c += lightTerm(n, v, uFillDir, uFillColor, diff, f0, max(rough, 0.35), sheen, 0.0);\n"
     "  float hemi = dot(n, uUp) * 0.5 + 0.5;\n"
     "  vec3 amb = mix(uGround, uSky, hemi);\n"
@@ -673,11 +780,13 @@ global_variable const char s_renPbrFs[] =
     "      alb = mix(alb, alb * 0.22 + vec3(0.010, 0.011, 0.014), grey * (1.0 - keepWhite));\n"
     "    }\n"
     "    float nl = dot(n, uKeyDir);\n"
-    "    float band = smoothstep(-0.05, 0.22, nl) * 0.65 + smoothstep(0.45, 0.80, nl) * 0.35;\n"
+    "    float band = (smoothstep(-0.05, 0.22, nl) * 0.65 + smoothstep(0.45, 0.80, nl) * 0.35) * mix(0.45, 1.0, vis);\n"
     "    float al = max(alb.r, max(alb.g, alb.b)) + 1e-4;\n"
     "    vec3 hue = alb / al;\n"
-    "    vec3 shadowCol = alb * mix(vec3(0.74, 0.70, 0.84), hue * 0.90, 0.50);\n"
-    "    vec3 litCol = alb * vec3(1.42, 1.38, 1.30);\n"
+    "    vec3 envTint = clamp(uKeyColor / max(dot(uKeyColor, vec3(0.2126, 0.7152, 0.0722)), 0.5) * 0.55 + vec3(0.45), vec3(0.65), vec3(1.35));\n"
+    "    float envBri = clamp(dot(uKeyColor, vec3(0.2126, 0.7152, 0.0722)) / 2.8, 0.58, 1.15);\n"
+    "    vec3 shadowCol = alb * mix(vec3(0.74, 0.70, 0.84), hue * 0.90, 0.50) * envTint * envBri;\n"
+    "    vec3 litCol = alb * vec3(1.42, 1.38, 1.30) * envTint * envBri;\n"
     "    vec3 t = mix(shadowCol, litCol, band);\n"
     "    t *= mix(0.80, 1.0, ao);\n"
     "    t += alb * mix(uGround, uSky, hemi) * 0.16;\n"
@@ -690,6 +799,7 @@ global_variable const char s_renPbrFs[] =
     "    float rim = pow(1.0 - nv, 2.6) * smoothstep(-0.35, 0.55, dot(n, uUp) + nl * 0.5);\n"
     "    t += mix(hue, vec3(1.0, 0.97, 0.88), 0.55) * rim * (0.30 + 0.30 * sheen) * (1.0 - 0.6 * metal);\n"
     "    c = mix(c, t, uToon);\n"
+    "    c = applyAtmos(c, vWorldPos);\n"
     "    c *= uExposure;\n"
     "    float tl = dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
     "    c = mix(vec3(tl), c, 1.30);\n"
@@ -699,6 +809,7 @@ global_variable const char s_renPbrFs[] =
     "    oColor = vec4(c, uAlpha);\n"
     "    return;\n"
     "  }\n"
+    "  c = applyAtmos(c, vWorldPos);\n"
     "  c *= uExposure;\n"
     // gentle shoulder: keeps the saturated cartoon palette, avoids clipping
     "  c = c / (1.0 + max(c - 0.6, 0.0) * 0.55);\n"
@@ -1279,6 +1390,11 @@ void Ren_Init(void)
 		s_renU.mat = glGetUniformLocation(s_renPbrProg, "uMat");
 		s_renU.mLayer = glGetUniformLocation(s_renPbrProg, "uMLayer");
 		s_renU.mScale = glGetUniformLocation(s_renPbrProg, "uMScale");
+		s_renU.sceneShadow = glGetUniformLocation(s_renPbrProg, "uSceneShadow");
+		s_renU.sceneShadowMat = glGetUniformLocation(s_renPbrProg, "uSceneShadowMat");
+		s_renU.sceneShadowOn = glGetUniformLocation(s_renPbrProg, "uSceneShadowOn");
+		s_renU.fogCol = glGetUniformLocation(s_renPbrProg, "uFogCol");
+		s_renU.fogRange = glGetUniformLocation(s_renPbrProg, "uFogRange");
 		glUseProgram(s_renPbrProg);
 		// The PSX renderer owns texture units 0 and 1.
 		glUniform1i(s_renU.base, REN_TEX_UNIT0 + 0);
@@ -1290,6 +1406,10 @@ void Ren_Init(void)
 		glUniform1i(glGetUniformLocation(s_renPbrProg, "uMOrm"), REN_TEX_UNIT0 + 6);
 		glUniform1i(glGetUniformLocation(s_renPbrProg, "uTBase"), REN_TEX_UNIT0 + 7);
 		glUniform1i(glGetUniformLocation(s_renPbrProg, "uTNrm"), REN_TEX_UNIT0 + 8);
+		glUniform1i(s_renU.sceneShadow, REN_TEX_UNIT0 + 9);
+		glUniform1i(s_renU.sceneShadowOn, 0);
+		glUniform4f(s_renU.fogCol, 0.0f, 0.0f, 0.0f, 0.0f);
+		glUniform4f(s_renU.fogRange, 2500.0f, 16000.0f, 0.5f, 0.00012f);
 		glUniform1i(s_renU.mat, 0);
 		glUseProgram(0);
 	}
@@ -2492,21 +2612,57 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	keyDir = RenV3Norm(RenV3Add(RenV3Scale(up, 0.80f), RenV3Add(RenV3Scale(toCam, 0.42f), RenV3Scale(side, 0.40f))));
 	fillDir = RenV3Norm(RenV3Add(RenV3Scale(up, 0.25f), RenV3Add(RenV3Scale(toCam, 0.75f), RenV3Scale(side, -0.60f))));
 
-	glUseProgram(s_renPbrProg);
-	glUniformMatrix3fv(s_renU.view, 1, GL_FALSE, view9);
-	glUniform3fv(s_renU.camPos, 1, cam);
-	glUniformMatrix4fv(s_renU.proj, 1, GL_FALSE, proj.m);
-	glUniform3f(s_renU.keyDir, keyDir.x, keyDir.y, keyDir.z);
-	glUniform3f(s_renU.keyColor, 3.00f, 2.80f, 2.50f);
-	glUniform3f(s_renU.fillDir, fillDir.x, fillDir.y, fillDir.z);
-	glUniform3f(s_renU.fillColor, 0.55f, 0.55f, 0.58f);
-	glUniform3f(s_renU.sky, 0.74f, 0.76f, 0.84f);
-	glUniform3f(s_renU.ground, 0.46f, 0.38f, 0.30f);
+	// Combine per-level atmosphere palette with smooth real-time local track light probe.
+	{
+		const struct RenEnvLight env = (!item->screenSpace && !item->stage) ? Ren_EnvLight_ForLevel(item->levelID) : Ren_EnvLight_ForLevel(-1);
+		float loc[3] = {1.0f, 1.0f, 1.0f};
+		if (!item->screenSpace && !item->stage)
+		{
+			const float dt = item->input.paused ? 0.0f : RenClamp(item->input.dtMs * 0.001f, 0.0f, 0.08f);
+			if (!actor->envLightInit)
+			{
+				actor->envLight[0] = item->envLight[0];
+				actor->envLight[1] = item->envLight[1];
+				actor->envLight[2] = item->envLight[2];
+				actor->envLightInit = 1;
+			}
+			else if (dt > 0.0f)
+			{
+				for (int c = 0; c < 3; c++)
+				{
+					actor->envLight[c] = RenDamp(actor->envLight[c], item->envLight[c], &actor->envLightVel[c], 0.12f, dt);
+				}
+			}
+			loc[0] = actor->envLight[0];
+			loc[1] = actor->envLight[1];
+			loc[2] = actor->envLight[2];
+		}
+		glUseProgram(s_renPbrProg);
+		glUniformMatrix3fv(s_renU.view, 1, GL_FALSE, view9);
+		glUniform3fv(s_renU.camPos, 1, cam);
+		glUniformMatrix4fv(s_renU.proj, 1, GL_FALSE, proj.m);
+		glUniform3f(s_renU.keyDir, keyDir.x, keyDir.y, keyDir.z);
+		glUniform3f(s_renU.keyColor, env.key[0] * RenLerp(1.0f, loc[0], 0.55f), env.key[1] * RenLerp(1.0f, loc[1], 0.55f), env.key[2] * RenLerp(1.0f, loc[2], 0.55f));
+		glUniform3f(s_renU.fillDir, fillDir.x, fillDir.y, fillDir.z);
+		glUniform3f(s_renU.fillColor, env.fill[0] * RenLerp(1.0f, loc[0], 0.65f), env.fill[1] * RenLerp(1.0f, loc[1], 0.65f), env.fill[2] * RenLerp(1.0f, loc[2], 0.65f));
+		glUniform3f(s_renU.sky, env.sky[0] * RenLerp(1.0f, loc[0], 0.50f), env.sky[1] * RenLerp(1.0f, loc[1], 0.50f), env.sky[2] * RenLerp(1.0f, loc[2], 0.50f));
+		glUniform3f(s_renU.ground, env.ground[0] * RenLerp(1.0f, loc[0], 0.75f), env.ground[1] * RenLerp(1.0f, loc[1], 0.75f), env.ground[2] * RenLerp(1.0f, loc[2], 0.75f));
+	}
 	glUniform3f(s_renU.up, up.x, up.y, up.z);
 	glUniform3f(s_renU.tint, 1.0f, 1.0f, 1.0f);
 	glUniform1f(s_renU.exposure, 1.0f);
 	glUniform1f(s_renU.aoFloor, 0.0f);
 	glUniform1f(s_renU.toon, g_ren.cartoon ? 1.0f : 0.0f);
+	Ren_Scene_BindShadow(!item->screenSpace && !item->stage && Ren_Scene_ShadowActive());
+	if (!item->screenSpace && !item->stage && Ren_Scene_Active())
+	{
+		glUniform4f(s_renU.fogCol, g_renLook.fog[0], g_renLook.fog[1], g_renLook.fog[2], g_renLook.fog[3] * 0.75f);
+		glUniform4f(s_renU.fogRange, g_renLook.fogStart, g_renLook.fogEnd * 1.15f, 0.55f, 0.00010f);
+	}
+	else
+	{
+		glUniform4f(s_renU.fogCol, 0.0f, 0.0f, 0.0f, 0.0f);
+	}
 
 	if (item->transparent || item->isGhost)
 	{
@@ -2533,7 +2689,7 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	glDisable(GL_BLEND);
 
 	glUniform1f(s_renU.shadow, 0.0f);
-	if (g_ren.hdShadows && g_ren.shadows && !item->screenSpace && !item->riderPosed && alpha >= 1.0f)
+	if (g_ren.hdShadows && g_ren.shadows && !item->screenSpace && !item->riderPosed && !item->inMud && alpha >= 1.0f)
 	{
 		// Projected shadow: the actor flattened onto its own ground plane
 		// (y = 0 of kart space follows the terrain under the wheels). Drawn
@@ -2637,6 +2793,201 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	glActiveTexture(GL_TEXTURE0);
 }
 
+internal void Ren_Hd_DrawFlame(const struct RenItem *item)
+{
+	local_persist GLuint flameProg, flameVao, flameVbo, flameIbo;
+	local_persist int flameIdxCount;
+	local_persist GLint uWorld, uView, uCamPos, uProj, uTime, uScale, uColor, uAlpha;
+	if (flameProg == 0)
+	{
+		flameProg = Ren_Hd_Compile(
+		    "#version 330 core\n"
+		    "layout(location=0) in vec3 aPos;\n"
+		    "layout(location=1) in vec3 aNrm;\n"
+		    "layout(location=2) in vec2 aUv;\n"
+		    "uniform mat4 uWorld;\n"
+		    "uniform mat3 uView;\n"
+		    "uniform vec3 uCamPos;\n"
+		    "uniform mat4 uProj;\n"
+		    "uniform float uTime;\n"
+		    "uniform vec3 uScale;\n"
+		    "out vec3 vNrm;\n"
+		    "out vec3 vWorldPos;\n"
+		    "out vec2 vUv;\n"
+		    "void main(){\n"
+		    "  float t = aUv.y;\n"
+		    "  vec3 p = aPos * uScale;\n"
+		    "  float wob = t * t * 4.5;\n"
+		    "  p.x += sin(t * 11.0 - uTime * 34.0 + aUv.x * 6.28) * wob;\n"
+		    "  p.y += cos(t * 9.0 - uTime * 29.0 + aUv.x * 6.28) * wob;\n"
+		    "  vec4 wp = uWorld * vec4(p, 1.0);\n"
+		    "  vWorldPos = wp.xyz;\n"
+		    "  vNrm = normalize(mat3(uWorld) * (aNrm / max(uScale, vec3(0.01))));\n"
+		    "  vUv = aUv;\n"
+		    "  vec3 rel = wp.xyz - uCamPos;\n"
+		    "  vec3 cv = vec3(dot(uView[0], rel), dot(uView[1], rel), dot(uView[2], rel));\n"
+		    "  gl_Position = uProj * vec4(cv, 1.0);\n"
+		    "}\n",
+		    "#version 330 core\n"
+		    "in vec3 vNrm;\n"
+		    "in vec3 vWorldPos;\n"
+		    "in vec2 vUv;\n"
+		    "uniform vec3 uCamPos;\n"
+		    "uniform float uTime;\n"
+		    "uniform vec3 uColor;\n"
+		    "uniform float uAlpha;\n"
+		    "out vec4 oColor;\n"
+		    "void main(){\n"
+		    "  vec3 v = normalize(uCamPos - vWorldPos);\n"
+		    "  float nv = abs(dot(normalize(vNrm), v));\n"
+		    "  float edge = pow(clamp(nv, 0.0, 1.0), 1.35);\n"
+		    "  float t = vUv.y;\n"
+		    "  float streak = 0.78 + 0.22 * sin(vUv.x * 31.4 + t * 14.0 - uTime * 42.0);\n"
+		    "  float tail = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.45, 1.0, t));\n"
+		    "  float a = edge * tail * streak * uAlpha;\n"
+		    "  oColor = vec4(uColor * (0.85 + 0.35 * (1.0 - t)), a);\n"
+		    "}\n");
+		if (flameProg == 0)
+		{
+			return;
+		}
+		uWorld = glGetUniformLocation(flameProg, "uWorld");
+		uView = glGetUniformLocation(flameProg, "uView");
+		uCamPos = glGetUniformLocation(flameProg, "uCamPos");
+		uProj = glGetUniformLocation(flameProg, "uProj");
+		uTime = glGetUniformLocation(flameProg, "uTime");
+		uScale = glGetUniformLocation(flameProg, "uScale");
+		uColor = glGetUniformLocation(flameProg, "uColor");
+		uAlpha = glGetUniformLocation(flameProg, "uAlpha");
+
+		// Smooth teardrop plume along -Z (0 -> -1), 16 radial x 9 axial rings
+		enum { NR = 16, NA = 9 };
+		float verts[(NR + 1) * NA * 8];
+		u16 idx[NR * (NA - 1) * 6];
+		int vc = 0, ic = 0;
+		for (int a = 0; a < NA; a++)
+		{
+			const float t = (float)a / (float)(NA - 1);
+			const float r = powf(fmaxf(sinf(t * 3.14159265f), 0.0f), 0.62f) * (1.0f - 0.32f * t);
+			const float z = -t;
+			for (int k = 0; k <= NR; k++)
+			{
+				const float u = (float)k / (float)NR;
+				const float ang = u * 6.2831853f;
+				const float cx = cosf(ang), cy = sinf(ang);
+				verts[vc++] = cx * r;
+				verts[vc++] = cy * r;
+				verts[vc++] = z;
+				verts[vc++] = cx;
+				verts[vc++] = cy;
+				verts[vc++] = (t < 0.35f) ? 0.25f : -0.35f;
+				verts[vc++] = u;
+				verts[vc++] = t;
+			}
+		}
+		for (int a = 0; a < NA - 1; a++)
+		{
+			for (int k = 0; k < NR; k++)
+			{
+				const u16 p0 = (u16)(a * (NR + 1) + k);
+				const u16 p1 = (u16)(p0 + 1);
+				const u16 p2 = (u16)((a + 1) * (NR + 1) + k + 1);
+				const u16 p3 = (u16)((a + 1) * (NR + 1) + k);
+				idx[ic++] = p0;
+				idx[ic++] = p2;
+				idx[ic++] = p1;
+				idx[ic++] = p0;
+				idx[ic++] = p3;
+				idx[ic++] = p2;
+			}
+		}
+		flameIdxCount = ic;
+		glGenVertexArrays(1, &flameVao);
+		glGenBuffers(1, &flameVbo);
+		glGenBuffers(1, &flameIbo);
+		glBindVertexArray(flameVao);
+		glBindBuffer(GL_ARRAY_BUFFER, flameVbo);
+		glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, flameIbo);
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(idx), idx, GL_STATIC_DRAW);
+		glEnableVertexAttribArray(0);
+		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
+		glEnableVertexAttribArray(1);
+		glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
+		glEnableVertexAttribArray(2);
+		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(6 * sizeof(float)));
+		glBindVertexArray(0);
+	}
+
+	float view9[9], cam[3];
+	RenMat4 world, proj;
+	const float zNear = Ren_Scene_DepthShared() ? REN_SCENE_NEAR_SHARED : 8.0f;
+	const float zFar = Ren_Scene_DepthShared() ? REN_SCENE_FAR_SHARED : 200000.0f;
+	const float stretch = RenClamp(item->fitSize, 0.45f, 2.2f);
+	const float pulse = 0.92f + 0.14f * sinf(g_renEnvTime * 48.0f + item->world[0][3] * 0.1f);
+	const float rad = 14.5f * (0.75f + 0.25f * stretch) * pulse;
+	const float len = 58.0f * stretch * pulse;
+	const int blueFire = (item->input.fireSpeed >= 3) || (item->input.reserves >= 2400);
+
+	Ren_Hd_ViewOf(item, view9, cam);
+	proj = Ren_Hd_Projection(item, zNear, zFar);
+	world = Ren_Hd_World(item);
+
+	glEnable(GL_SCISSOR_TEST);
+	glDisable(GL_STENCIL_TEST);
+	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LEQUAL);
+	glDepthMask(GL_FALSE);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	glBlendEquation(GL_FUNC_ADD);
+	glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+
+	glUseProgram(flameProg);
+	glUniformMatrix4fv(uWorld, 1, GL_FALSE, world.m);
+	glUniformMatrix3fv(uView, 1, GL_FALSE, view9);
+	glUniform3fv(uCamPos, 1, cam);
+	glUniformMatrix4fv(uProj, 1, GL_FALSE, proj.m);
+	glUniform1f(uTime, g_renEnvTime);
+	glBindVertexArray(flameVao);
+
+	// 3 nested volumetric shells: outer fiery orange halo -> mid plasma (blue/cyan or gold) -> hot core
+	glUniform3f(uScale, rad * 1.18f, rad * 1.18f, len * 1.18f);
+	glUniform3f(uColor, 1.00f, 0.34f, 0.04f);
+	glUniform1f(uAlpha, 0.58f);
+	glDrawElements(GL_TRIANGLES, flameIdxCount, GL_UNSIGNED_SHORT, NULL);
+
+	glUniform3f(uScale, rad * 0.78f, rad * 0.78f, len * 0.94f);
+	if (blueFire)
+	{
+		glUniform3f(uColor, 0.14f, 0.68f, 1.00f);
+	}
+	else
+	{
+		glUniform3f(uColor, 1.00f, 0.66f, 0.10f);
+	}
+	glUniform1f(uAlpha, 0.80f);
+	glDrawElements(GL_TRIANGLES, flameIdxCount, GL_UNSIGNED_SHORT, NULL);
+
+	glUniform3f(uScale, rad * 0.44f, rad * 0.44f, len * 0.64f);
+	if (blueFire)
+	{
+		glUniform3f(uColor, 0.78f, 0.95f, 1.00f);
+	}
+	else
+	{
+		glUniform3f(uColor, 1.00f, 0.95f, 0.75f);
+	}
+	glUniform1f(uAlpha, 0.92f);
+	glDrawElements(GL_TRIANGLES, flameIdxCount, GL_UNSIGNED_SHORT, NULL);
+
+	glBindVertexArray(0);
+	glUseProgram(0);
+	glDisable(GL_BLEND);
+	glDepthMask(GL_TRUE);
+	glEnable(GL_CULL_FACE);
+}
+
 void Ren_DrawMarker(int markerIndex, int ofsX, int ofsY, int clipW, int clipH, int dispX, int dispY, int dispW, int dispH)
 {
 	const struct RenItem *item;
@@ -2694,6 +3045,10 @@ void Ren_DrawMarker(int markerIndex, int ofsX, int ofsY, int clipW, int clipH, i
 	else if (item->kind == REN_ACTOR_PROP)
 	{
 		Ren_Scene_DrawPropActor(item);
+	}
+	else if (item->kind == REN_ACTOR_FLAME)
+	{
+		Ren_Hd_DrawFlame(item);
 	}
 	else if ((item->kind == REN_ACTOR_CRASH_KART || item->kind == REN_ACTOR_CRASH_FOOT || item->kind == REN_ACTOR_KART_ONLY) && Ren_Hd_SetUsable(item->set, item->kind))
 	{

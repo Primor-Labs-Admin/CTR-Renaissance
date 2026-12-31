@@ -721,8 +721,8 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 #ifdef CTR_NATIVE
 			if (s_renTaggedParticle == particle)
 			{
-				// NOTE(renaissance): exhaust puffs of the HD karts, drawn at 45%: added to the bright HD picture they burnt to white.
-				color = (color & 0xff000000u) | (((color & 0xffu) * 115u) >> 8) | (((((color >> 8) & 0xffu) * 115u) >> 8) << 8) | (((((color >> 16) & 0xffu) * 115u) >> 8) << 16);
+				// NOTE(renaissance): exhaust puffs of the HD karts, drawn at ~22%: overlapping additive puffs still washed out the rear of the kart at 45%.
+				color = (color & 0xff000000u) | (((color & 0xffu) * 56u) >> 8) | (((((color >> 8) & 0xffu) * 56u) >> 8) << 8) | (((((color >> 16) & 0xffu) * 56u) >> 8) << 16);
 			}
 #endif
 			color |= PARTICLE_GPU_CODE_POLY_FT4;

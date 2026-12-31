@@ -1,5 +1,14 @@
 # Testes realizados
 
+## Entregas 2 a 6 (31/12)
+- `ctest --test-dir build`: **5/5 passaram** (`ctr_native_version`, `ctr_visibility_raw_copy_regression`, `ctr_match_unit`, `ctr_particle_renderer_smoke`, `ctr_gte_gpl_shift_regression`).
+- Equivalência Classic × HD (`tools/run_equivalence.sh`): **5/5 cenários 100% idênticos quadro a quadro** (41.677 quadros) após as alterações de motor, iluminação, sombras, névoa, turbo volumétrico e correções da Entrega 2.
+- Validação visual em jogo (1280×720 / 1920×1080 headless HD):
+  - **Chefes na garagem**: Ripper Roo, Papu Papu, Komodo Joe e Pinstripe conferidos com gatilho dedicado.
+  - **Pódio clássico PBR e moças do pódio**: pedestais octogonais 2K PBR e braços com IK conferidos sem torção.
+  - **Atmosfera global e VFX**: verificados em *Sewer Speedway*, *Mystery Caves*, *Cortex Castle*, *Turbo Track* e *N. Sanity Beach*.
+  - **5 Hubs da Aventura** (`lvl25`..`lvl29`) e **17 Pistas de Corrida** (`lvl00`..`lvl17`, exceto `lvl03`): capturas conferidas em *Dingo Canyon*, *Mystery Caves*, *Sewer Speedway* e *Hot Air Skyway* (ajustado plano de nuvens de `lvl07` para `-8500` após inspeção).
+
 ## ALPHA (24/12)
 - ctest 5/5. Equivalência clássico x HD idêntica nos 5 cenários (5182, 5206, 21500, 3743 e 6046 quadros), repetida depois da correção da troca
   de modo; depois dela só mudou a posição do logotipo no menu em 4:3.

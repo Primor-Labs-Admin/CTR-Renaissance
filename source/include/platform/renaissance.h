@@ -270,7 +270,8 @@ int Ren_Voice_Yell(int characterID, int kind);
 int Ren_Voice_Line(int characterID, int voiceID);
 void Ren_Voice_FrameUpdate(void);
 void Ren_Game_PrepareDrivers(void); // loads the HD drivers of the coming race
-int Ren_Game_RecordLevel(void); // -1 outside a preview recording
+int Ren_Game_RecordLevel(void);
+int Ren_Game_SkipPodiumForBoss(void); // -1 outside a preview recording
 void Ren_RegisterGpuLinks(void);
 
 // harness

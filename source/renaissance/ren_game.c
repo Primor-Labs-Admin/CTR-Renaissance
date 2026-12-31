@@ -784,6 +784,19 @@ int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer 
 	rule = Ren_Game_RuleFor(inst->model);
 	kind = (rule != NULL) ? rule->kind : REN_ACTOR_NONE;
 	set = (rule != NULL) ? rule->set : 0;
+	if (kind == REN_ACTOR_NONE && inst->thread != NULL && inst->thread->modelIndex == STATIC_TURBO_EFFECT && inst->thread->funcThDestroy == VehTurbo_ThDestroy)
+	{
+		const struct Turbo *tb = (const struct Turbo *)inst->thread->object;
+		if (tb != NULL && tb->driver != NULL && tb->driver->instSelf != NULL)
+		{
+			const struct RenModelRule *kr = Ren_Game_RuleFor(tb->driver->instSelf->model);
+			if (kr != NULL && kr->kind == REN_ACTOR_CRASH_KART && Ren_Hd_SetUsable(kr->set, REN_ACTOR_CRASH_KART))
+			{
+				kind = REN_ACTOR_FLAME;
+				set = kr->set;
+			}
+		}
+	}
 	if (kind == REN_ACTOR_NONE && g_ren.hdEnvironment && inst->model != NULL)
 	{
 		// original HD props in place of game objects (classic mode keeps the originals)
@@ -834,7 +847,7 @@ int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer 
 		return 0;
 	}
 
-	if (kind != REN_ACTOR_DEBUG_BOX && kind != REN_ACTOR_PROP && kind != REN_ACTOR_CAGE && !Ren_Hd_SetUsable(set, kind) && !g_ren.debugBoxes)
+	if (kind != REN_ACTOR_DEBUG_BOX && kind != REN_ACTOR_PROP && kind != REN_ACTOR_CAGE && kind != REN_ACTOR_FLAME && !Ren_Hd_SetUsable(set, kind) && !g_ren.debugBoxes)
 	{
 		// Missing / corrupt HD asset: keep the classic representation.
 		return 0;
@@ -913,9 +926,87 @@ int Ren_Game_TryReplaceInstance(struct Instance *inst, struct InstDrawPerPlayer 
 	item->viewDepth = (float)idpp->mvp.t[2];
 	item->isGhost = (inst->thread != NULL) && (inst->thread->modelIndex == DYNAMIC_GHOST);
 	item->transparent = (idpp->instFlags & (DRAW_TRANSPARENT | GHOST_DRAW_TRANSPARENT)) != 0;
+	item->inMud = 0;
+	item->levelID = (GAME_TRACKER != NULL) ? GAME_TRACKER->levelID : -1;
+	item->envLight[0] = item->envLight[1] = item->envLight[2] = 1.0f;
+	if (driver != NULL && driver->underDriver != NULL && GAME_TRACKER != NULL && GAME_TRACKER->level1 != NULL && GAME_TRACKER->level1->ptr_mesh_info != NULL)
+	{
+		const struct mesh_info *mi = GAME_TRACKER->level1->ptr_mesh_info;
+		const struct QuadBlock *qb = driver->underDriver;
+		if (mi->ptrVertexArray != NULL && mi->numVertex > 0)
+		{
+			float rgb[3] = {0.0f, 0.0f, 0.0f};
+			int cnt = 0;
+			for (int k = 0; k < 4; k++)
+			{
+				const u16 vi = qb->index[k];
+				if ((int)vi < mi->numVertex)
+				{
+					const struct LevVertex *lv = &mi->ptrVertexArray[vi];
+					rgb[0] += (float)lv->color_hi[0];
+					rgb[1] += (float)lv->color_hi[1];
+					rgb[2] += (float)lv->color_hi[2];
+					cnt++;
+				}
+			}
+			if (cnt > 0)
+			{
+				for (int c = 0; c < 3; c++)
+				{
+					// PS1 neutral vertex lighting is 128; clamp gently so tunnels darken and lava/sewer/lab tints read clearly.
+					item->envLight[c] = RenClamp((rgb[c] / (float)cnt) / 128.0f, 0.42f, 1.38f);
+				}
+			}
+		}
+	}
 	item->footClip = (rule != NULL) ? rule->footClip : 0;
 	item->fitSize = (rule != NULL) ? rule->fitSize : 0.0f;
 	Ren_Game_FillTransform(item, inst, idpp);
+	if (kind == REN_ACTOR_FLAME)
+	{
+		const struct Turbo *tb = (const struct Turbo *)inst->thread->object;
+		const struct Driver *td = (tb != NULL) ? tb->driver : NULL;
+		const struct Instance *kart = (td != NULL) ? td->instSelf : NULL;
+		int dx = 0, dy = 0, dz = 0;
+		if (Ren_Game_InstanceDrawOffset(inst, &dx, &dy, &dz))
+		{
+			item->world[0][3] += (float)dx;
+			item->world[1][3] += (float)dy;
+			item->world[2][3] += (float)dz;
+		}
+		if (kart != NULL)
+		{
+			for (int row = 0; row < 3; row++)
+			{
+				for (int col = 0; col < 3; col++)
+				{
+					item->world[row][col] = Ren_Game_Fx(kart->matrix.m[row][col]);
+				}
+			}
+		}
+		item->fitSize = fmaxf(Ren_Game_Fx(inst->scale.z), 0.55f);
+		memset(&item->input, 0, sizeof(item->input));
+		if (td != NULL)
+		{
+			item->input.fireSpeed = td->fireSpeed;
+			item->input.reserves = td->reserves;
+		}
+	}
+	// Visual-only clamp in mud (Tiny Arena): keep the chassis visible above the mud depth buffer
+	// instead of sinking completely under it and leaving only the driver and spoiler.
+	if (kind == REN_ACTOR_CRASH_KART && (inst->flags & SPLIT_LINE) != 0 &&
+	    ((GAME_TRACKER != NULL && GAME_TRACKER->levelID == TINY_ARENA) || (driver != NULL && driver->underDriver != NULL && driver->underDriver->terrain_type == TERRAIN_MUD)))
+	{
+		const float mudY = (float)inst->vertSplit;
+		if (item->world[1][3] < mudY)
+		{
+			item->inMud = 1;
+			if (item->world[1][3] < mudY - 14.0f)
+			{
+				item->world[1][3] = mudY - 14.0f;
+			}
+		}
+	}
 	item->link = (u32)idpp;
 	if (kind == REN_ACTOR_CAGE && surf < 0)
 	{
@@ -1023,6 +1114,8 @@ void Ren_Game_ExhaustEmitted(struct Particle *p, struct Instance *inst, int posX
 	{
 		return;
 	}
+	// Start the smoke puff slightly behind the pipe mouth so the billboard does not wash out the rear chassis.
+	hd[2] -= 18.0f;
 	hd[0] *= Ren_Game_Fx(inst->scale.x);
 	hd[1] *= Ren_Game_Fx(inst->scale.y);
 	hd[2] *= Ren_Game_Fx(inst->scale.z);
@@ -1124,25 +1217,37 @@ struct RenLevelFog
 	float r, g, b, a, start, end;
 	float grass, sand, rock;
 };
-internal const struct RenLevelFog s_renLevelFog[18] = {
-    {0.92f, 0.82f, 0.70f, 0.35f, 2500.0f, 14000.0f, 1.00f, 1.00f, 1.00f}, // 0 Dingo Canyon
-    {0.30f, 0.22f, 0.20f, 0.25f, 2500.0f, 12000.0f, 0.30f, 0.60f, 1.00f}, // 1 Dragon Mines
-    {0.78f, 0.85f, 0.96f, 0.28f, 3000.0f, 13000.0f, 0.30f, 1.00f, 1.00f}, // 2 Blizzard Bluff
-    {0.80f, 0.72f, 0.90f, 0.60f, 1500.0f, 12000.0f, 1.00f, 1.00f, 1.00f}, // 3 Crash Cove
-    {0.74f, 0.80f, 0.70f, 0.40f, 2000.0f, 13000.0f, 1.00f, 0.80f, 1.00f}, // 4 Tiger Temple
-    {0.86f, 0.82f, 0.74f, 0.25f, 3000.0f, 15000.0f, 1.00f, 1.00f, 1.00f}, // 5 Papu's Pyramid
-    {0.16f, 0.36f, 0.42f, 0.25f, 2500.0f, 12000.0f, 0.00f, 0.35f, 0.60f}, // 6 Roo's Tubes
-    {0.92f, 0.76f, 0.66f, 0.45f, 3000.0f, 18000.0f, 0.60f, 0.80f, 0.80f}, // 7 Hot Air Skyway
-    {0.20f, 0.24f, 0.14f, 0.25f, 2500.0f, 12000.0f, 0.00f, 0.35f, 0.60f}, // 8 Sewer Speedway
-    {0.12f, 0.14f, 0.26f, 0.25f, 2500.0f, 12000.0f, 0.40f, 0.60f, 1.00f}, // 9 Mystery Caves
-    {0.26f, 0.18f, 0.24f, 0.25f, 2500.0f, 12000.0f, 0.00f, 0.35f, 0.60f}, // 10 Cortex Castle
-    {0.20f, 0.26f, 0.22f, 0.20f, 2500.0f, 12000.0f, 0.00f, 0.35f, 0.60f}, // 11 N. Gin Labs
-    {0.78f, 0.85f, 0.96f, 0.28f, 3000.0f, 13000.0f, 0.30f, 1.00f, 1.00f}, // 12 Polar Pass
-    {0.00f, 0.00f, 0.00f, 0.00f, 9000.0f, 20000.0f, 0.00f, 0.35f, 0.60f}, // 13 Oxide Station
-    {0.76f, 0.84f, 0.96f, 0.40f, 2500.0f, 14000.0f, 1.00f, 0.60f, 0.70f}, // 14 Coco Park
-    {0.88f, 0.78f, 0.66f, 0.30f, 2500.0f, 14000.0f, 1.00f, 1.00f, 1.00f}, // 15 Tiny Arena
-    {0.70f, 0.72f, 0.86f, 0.35f, 2500.0f, 14000.0f, 0.00f, 0.35f, 0.60f}, // 16 Slide Coliseum
-    {0.74f, 0.80f, 0.96f, 0.35f, 2500.0f, 14000.0f, 0.00f, 0.35f, 0.60f}, // 17 Turbo Track
+internal const struct RenLevelFog s_renLevelFog[30] = {
+    {0.94f, 0.80f, 0.64f, 0.42f, 2400.0f, 15000.0f, 1.00f, 1.00f, 1.00f}, // 0 Dingo Canyon
+    {0.26f, 0.24f, 0.34f, 0.34f, 2200.0f, 12000.0f, 0.30f, 0.60f, 1.00f}, // 1 Dragon Mines
+    {0.78f, 0.88f, 0.98f, 0.40f, 2600.0f, 14000.0f, 0.30f, 1.00f, 1.00f}, // 2 Blizzard Bluff
+    {0.74f, 0.84f, 0.96f, 0.55f, 1800.0f, 13000.0f, 1.00f, 1.00f, 1.00f}, // 3 Crash Cove
+    {0.72f, 0.82f, 0.68f, 0.42f, 2000.0f, 13500.0f, 1.00f, 0.80f, 1.00f}, // 4 Tiger Temple
+    {0.84f, 0.86f, 0.72f, 0.36f, 2600.0f, 16000.0f, 1.00f, 1.00f, 1.00f}, // 5 Papu's Pyramid
+    {0.14f, 0.42f, 0.50f, 0.38f, 2200.0f, 12000.0f, 0.00f, 0.35f, 0.60f}, // 6 Roo's Tubes
+    {0.94f, 0.74f, 0.62f, 0.48f, 2800.0f, 19000.0f, 0.60f, 0.80f, 0.80f}, // 7 Hot Air Skyway
+    {0.18f, 0.30f, 0.20f, 0.36f, 2200.0f, 12000.0f, 0.00f, 0.35f, 0.60f}, // 8 Sewer Speedway
+    {0.34f, 0.20f, 0.14f, 0.34f, 2200.0f, 12500.0f, 0.40f, 0.60f, 1.00f}, // 9 Mystery Caves
+    {0.14f, 0.46f, 0.36f, 0.46f, 2200.0f, 13500.0f, 0.00f, 0.35f, 0.60f}, // 10 Cortex Castle (emerald-mist dramatic atmosphere)
+    {0.16f, 0.36f, 0.26f, 0.32f, 2200.0f, 12500.0f, 0.00f, 0.35f, 0.60f}, // 11 N. Gin Labs
+    {0.76f, 0.88f, 0.98f, 0.40f, 2600.0f, 14500.0f, 0.30f, 1.00f, 1.00f}, // 12 Polar Pass
+    {0.08f, 0.06f, 0.16f, 0.14f, 6000.0f, 22000.0f, 0.00f, 0.35f, 0.60f}, // 13 Oxide Station
+    {0.70f, 0.88f, 0.98f, 0.42f, 2400.0f, 15000.0f, 1.00f, 0.60f, 0.70f}, // 14 Coco Park
+    {0.88f, 0.78f, 0.66f, 0.32f, 2600.0f, 15000.0f, 1.00f, 1.00f, 1.00f}, // 15 Tiny Arena
+    {0.76f, 0.84f, 0.96f, 0.36f, 2600.0f, 15000.0f, 0.00f, 0.35f, 0.60f}, // 16 Slide Coliseum
+    {0.76f, 0.86f, 0.98f, 0.38f, 2600.0f, 15500.0f, 0.00f, 0.35f, 0.60f}, // 17 Turbo Track
+    {0.22f, 0.24f, 0.38f, 0.34f, 2400.0f, 14000.0f, 0.00f, 0.35f, 0.60f}, // 18 Nitro Court
+    {0.72f, 0.80f, 0.66f, 0.36f, 2400.0f, 14000.0f, 1.00f, 0.80f, 1.00f}, // 19 Rampage Ruins
+    {0.74f, 0.82f, 0.94f, 0.34f, 2600.0f, 15000.0f, 0.50f, 0.50f, 0.60f}, // 20 Parking Lot
+    {0.68f, 0.82f, 0.92f, 0.38f, 2400.0f, 14500.0f, 1.00f, 1.00f, 1.00f}, // 21 Skull Rock
+    {0.74f, 0.86f, 0.96f, 0.36f, 2400.0f, 14500.0f, 1.00f, 0.60f, 0.70f}, // 22 The North Bowl
+    {0.92f, 0.78f, 0.64f, 0.38f, 2400.0f, 14500.0f, 1.00f, 1.00f, 1.00f}, // 23 Rocky Road
+    {0.18f, 0.32f, 0.26f, 0.30f, 2200.0f, 12500.0f, 0.00f, 0.35f, 0.60f}, // 24 Lab Basement
+    {0.64f, 0.84f, 0.96f, 0.44f, 3200.0f, 22000.0f, 1.00f, 0.80f, 1.00f}, // 25 Gem Stone Valley
+    {0.62f, 0.86f, 0.98f, 0.46f, 3200.0f, 24000.0f, 1.00f, 1.00f, 1.00f}, // 26 N. Sanity Beach
+    {0.68f, 0.78f, 0.58f, 0.46f, 3200.0f, 22000.0f, 1.00f, 0.80f, 1.00f}, // 27 The Lost Ruins
+    {0.76f, 0.88f, 0.98f, 0.48f, 3200.0f, 23000.0f, 0.30f, 1.00f, 1.00f}, // 28 Glacier Park
+    {0.34f, 0.28f, 0.46f, 0.46f, 3200.0f, 22000.0f, 0.00f, 0.35f, 0.60f}, // 29 Citadel City
 };
 
 // tools/menu/videos_pistas.py: REN_RECORD_LEVEL=N turns the title's demo mode into the shoot of one track
@@ -1155,6 +1260,11 @@ int Ren_Game_RecordLevel(void)
 		level = (text != NULL) ? atoi(text) : -1;
 	}
 	return level;
+}
+
+int Ren_Game_SkipPodiumForBoss(void)
+{
+	return s_renBossTest >= 0 && cs_podiumCameraFrame > 10;
 }
 
 internal void Ren_Look_ApplyEnv(void)
@@ -1196,7 +1306,7 @@ internal void Ren_Look_ForLevel(int level)
 		return;
 	}
 	lastLevel = level;
-	if (level >= 0 && level < 18)
+	if (level >= 0 && level < 30)
 	{
 		const struct RenLevelFog *f = &s_renLevelFog[level];
 		g_renLook.fog[0] = f->r;
@@ -1591,6 +1701,7 @@ internal void Ren_Game_TestPodium(const char *text)
 	int boss = -1; // sixth number: boss scene of the garage (cs_bossCS) that follows the prize; the hub must be the one of that boss
 	sscanf(text, "%d,%d,%d,%d,%d,%d", &hub, &a, &b, &c, &prize, &boss);
 	s_renBossTest = boss;
+	ptrActiveMenu = NULL;
 	GAME_TRACKER->podium_modelIndex_First = (u8)(STATIC_CRASHDANCE + a);
 	GAME_TRACKER->podium_modelIndex_Second = (u8)(STATIC_CRASHDANCE + b);
 	GAME_TRACKER->podium_modelIndex_Third = (u8)(STATIC_CRASHDANCE + c);

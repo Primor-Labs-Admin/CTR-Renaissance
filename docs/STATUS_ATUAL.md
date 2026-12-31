@@ -4,6 +4,28 @@
 > repositório; sem eles, cada item volta sozinho ao visual clássico. A exceção é a voz do Capivara Elétrica, em
 > `assets_src/voz_capivara/`.
 
+## 31/12 — Entregas 2 a 6: chefes, pódio clássico PBR, atmosfera global, 5 hubs da Aventura e 17 pistas
+- **Correções e cenas de chefes/pódio (Entrega 2)**:
+  - Lama de *Tiny Arena* (`ren_game.c`, `ren_hd.c`): corrigidos o afundamento do kart e o deslocamento da sombra na lama (`item->inMud` + trava visual de altura).
+  - Zênite preto em *Parking Lot* (`MainFrame_RenderFrame.c`): `POLY_F4` do céu movido para dentro de `g_renSkyBegin..g_renSkyEnd`.
+  - Fumaça do escapamento (`ren_game.c`, `Particle.c`): emissor recuado e intensidade suavizada para não estourar a traseira do kart.
+  - Moças do pódio (`tawna1..4`, `ren_cage.c`): braços torcidos substituídos por IK hierárquica de 2 ossos.
+  - Garagens dos chefes (`CS_Camera.c`, `ren_game.c`, `ren_cage.c`): Ripper Roo, Papu Papu, Komodo Joe (compensado pitch de `+61,6°`) e Pinstripe validados em jogo.
+  - **Pódio clássico PBR** (`tools/atores/podio_classico.py`): pódio clássico de 3 pedestais octogonais reconstruído com texturas PBR 2K preservando o desenho original.
+- **Atmosfera, iluminação e VFX globais (Entrega 3)**:
+  - Paleta de iluminação por fase (`Ren_EnvLight_ForLevel`) + sonda local de cor da pista sob o kart (`driver->underDriver`).
+  - Mapa de sombras global `1024×1024` com PCF (`ren_scene.c`, `ren_hd.c`).
+  - Shader de água aprimorado (3 camadas de ondas, reflexo Fresnel, especular e espuma) e *turbo pads* com setas neon animadas (`native_renderer.c`).
+  - Névoa atmosférica exponencial com atenuação por altura e *sun in-scattering* (`applyAtmos`) cobrindo as 30 fases (`s_renLevelFog[30]`).
+  - Chama de turbo volumétrica HD em 3 cascas (`REN_ACTOR_FLAME` em `ren_hd.c` e `ren_game.c`).
+  - Ferramenta reutilizável de escultura estratificada watertight e AO procedural (`tools/cenario/esculpir.py`, preservando `cena.bin.orig`).
+- **Os 5 mundos da Aventura (Entregas 4 e 5)**:
+  - `tools/cenario/hub_praia.py` (`lvl26` N. Sanity Beach) e `tools/cenario/hubs_aventura.py` (`lvl25` Gem Stone Valley, `lvl27` The Lost Ruins, `lvl28` Glacier Park, `lvl29` Citadel City): paredões esculpidos sem frestas, plano 360° até o horizonte, montanhas/ilhas temáticas e props 3D fora das rotas e portais.
+- **As 17 pistas de corrida (Entrega 6)**:
+  - `tools/cenario/pistas_corrida.py` (`lvl00`..`lvl17`, preservando `lvl03` Crash Cove): escultura watertight + AO em todas as 17 pistas, horizonte 360° com montanhas/mesas temáticas nas 11 pistas abertas e props 3D posicionados com folga rigorosa fora da pista.
+- **Testes**: `ctest` 5/5 passaram; `tools/run_equivalence.sh` 5/5 cenários 100% idênticos quadro a quadro (41.677 quadros); inspeção visual em jogo das pistas, chefes, pódio, atmosfera e hubs.
+- **Próximo passo (Entrega 7)**: reconstrução temática das 7 arenas de batalha (`lvl18`..`lvl24`), VFX de drift/pórticos e regravação das prévias em vídeo.
+
 ## 25/12 (tarde e noite) — 60 quadros, placar, itens e voz da Capivara
 - **60 quadros por segundo** (`source/renaissance/ren_quadros.c`): quadros intermediários só no desenho; a simulação segue em 30.
   Há opção de 30 no menu de vídeo.

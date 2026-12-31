@@ -645,6 +645,50 @@ static __inline__ void RenderAllLevelGeometry(struct GameTracker *gGT, struct Le
 			CAM_SkyboxGlow(&level1->glowGradient[0], pushBuffer, &gGT->backBuffer->primMem, &gGT->pushBuffer[0].ptrOT[0x3ff]);
 		}
 #ifdef CTR_NATIVE
+		if (Ren_HdActive() && gGT->levelID == PARKING_LOT && level1->ptr_skybox != NULL && level1->ptr_skybox->numVertex > 0 &&
+		    level1->ptr_skybox->ptrVertex != NULL)
+		{
+			// NOTE(renaissance): Parking Lot's skybox has an open zenith ring; fill behind it with the top-ring sky color
+			// inside the sky primitive range so HD clouds blend seamlessly across the zenith with no black hole.
+			const struct ShortVertex *sv = level1->ptr_skybox->ptrVertex;
+			const int nv = level1->ptr_skybox->numVertex;
+			int maxY = sv[0].Position.vy, rSum = 0, gSum = 0, bSum = 0, count = 0;
+			for (int k = 1; k < nv; k++)
+			{
+				if (sv[k].Position.vy > maxY)
+				{
+					maxY = sv[k].Position.vy;
+				}
+			}
+			for (int k = 0; k < nv; k++)
+			{
+				if (sv[k].Position.vy >= maxY - 16)
+				{
+					rSum += sv[k].Color.r;
+					gSum += sv[k].Color.g;
+					bSum += sv[k].Color.b;
+					count++;
+				}
+			}
+			if (count > 0)
+			{
+				POLY_F4 *cap = (POLY_F4 *)gGT->backBuffer->primMem.cursor;
+				setPolyF4(cap);
+				cap->r0 = (u8)(rSum / count);
+				cap->g0 = (u8)(gSum / count);
+				cap->b0 = (u8)(bSum / count);
+				cap->x0 = -256;
+				cap->y0 = 0;
+				cap->x1 = (s16)(pushBuffer->rect.w + 256);
+				cap->y1 = 0;
+				cap->x2 = -256;
+				cap->y2 = (s16)pushBuffer->rect.h;
+				cap->x3 = (s16)(pushBuffer->rect.w + 256);
+				cap->y3 = (s16)pushBuffer->rect.h;
+				AddPrim(&gGT->pushBuffer[0].ptrOT[0x3ff], cap);
+				gGT->backBuffer->primMem.cursor = cap + 1;
+			}
+		}
 		g_renSkyBegin = renSkyBegin;
 		g_renSkyEnd = gGT->backBuffer->primMem.cursor;
 		Ren_Scene_QueueViewport(pushBuffer, &gGT->pushBuffer[0].ptrOT[0x3fe]); // HD scenery right after the sky
