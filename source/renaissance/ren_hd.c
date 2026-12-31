@@ -793,11 +793,12 @@ global_variable const char s_renPbrFs[] =
     "    vec3 h = normalize(v + uKeyDir);\n"
     "    float nh = max(dot(n, h), 0.0);\n"
     "    float gloss = 1.0 - rough;\n"
-    "    float sp = smoothstep(0.55, 0.75, pow(nh, mix(12.0, 180.0, gloss))) * gloss * gloss;\n"
-    "    t += mix(vec3(1.0), hue, metal * 0.6) * sp * (0.25 + 0.55 * max(metal, coat));\n"
-    "    t += coat * envColor(r, 0.1) * (0.05 + 0.5 * pow(1.0 - nv, 4.0));\n"
-    "    float rim = pow(1.0 - nv, 2.6) * smoothstep(-0.35, 0.55, dot(n, uUp) + nl * 0.5);\n"
-    "    t += mix(hue, vec3(1.0, 0.97, 0.88), 0.55) * rim * (0.30 + 0.30 * sheen) * (1.0 - 0.6 * metal);\n"
+    "    float sp = smoothstep(0.52, 0.74, pow(nh, mix(12.0, 180.0, gloss))) * gloss * gloss;\n"
+    "    t += mix(vec3(1.0), hue, metal * 0.55) * sp * (0.28 + 0.62 * max(metal, coat) + 0.18 * uKart);\n"
+    "    t += (coat + 0.22 * uKart * (1.0 - rough)) * envColor(r, 0.08) * (0.06 + 0.55 * pow(1.0 - nv, 4.0));\n"
+    "    float rim = pow(1.0 - nv, 2.4) * smoothstep(-0.35, 0.55, dot(n, uUp) + nl * 0.5);\n"
+    "    vec3 rimCol = mix(mix(hue, vec3(1.0, 0.97, 0.88), 0.55), mix(uSky, vec3(1.0, 0.98, 0.90), 0.55), 0.35 * uKart);\n"
+    "    t += rimCol * rim * (0.34 + 0.30 * sheen + 0.14 * uKart) * (1.0 - 0.55 * metal);\n"
     "    c = mix(c, t, uToon);\n"
     "    c = applyAtmos(c, vWorldPos);\n"
     "    c *= uExposure;\n"
@@ -2466,6 +2467,122 @@ internal void Ren_Hd_DrawActorGeometry(const struct RenItem *item, const struct 
 	}
 }
 
+internal void Ren_Hd_DrawDriftSparks(const struct RenItem *item, const struct RenAssets *a, RenMat4 kartWorld, const float view9[9], const float cam[3], RenMat4 proj)
+{
+	local_persist GLuint sparkProg, sparkVao, sparkVbo;
+	local_persist GLint uWorld, uView, uCamPos, uProj, uColor, uAlpha;
+	if (sparkProg == 0)
+	{
+		sparkProg = Ren_Hd_Compile(
+		    "#version 330 core\n"
+		    "layout(location=0) in vec3 aPos;\n"
+		    "layout(location=1) in vec2 aUv;\n"
+		    "uniform mat4 uWorld;\n"
+		    "uniform mat3 uView;\n"
+		    "uniform vec3 uCamPos;\n"
+		    "uniform mat4 uProj;\n"
+		    "out vec2 vUv;\n"
+		    "void main(){\n"
+		    "  vec3 wp = (uWorld * vec4(aPos, 1.0)).xyz;\n"
+		    "  vec3 vp = uView * (wp - uCamPos);\n"
+		    "  vUv = aUv;\n"
+		    "  gl_Position = uProj * vec4(vp, 1.0);\n"
+		    "}\n",
+		    "#version 330 core\n"
+		    "in vec2 vUv;\n"
+		    "uniform vec3 uColor;\n"
+		    "uniform float uAlpha;\n"
+		    "out vec4 oColor;\n"
+		    "void main(){\n"
+		    "  float core = 1.0 - abs(vUv.x * 2.0 - 1.0);\n"
+		    "  core = pow(max(core, 0.0), 1.6);\n"
+		    "  float tail = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));\n"
+		    "  float a = core * tail * uAlpha;\n"
+		    "  oColor = vec4(mix(uColor, vec3(1.0, 0.98, 0.86), core * 0.55), a);\n"
+		    "}\n");
+		if (sparkProg == 0)
+		{
+			return;
+		}
+		uWorld = glGetUniformLocation(sparkProg, "uWorld");
+		uView = glGetUniformLocation(sparkProg, "uView");
+		uCamPos = glGetUniformLocation(sparkProg, "uCamPos");
+		uProj = glGetUniformLocation(sparkProg, "uProj");
+		uColor = glGetUniformLocation(sparkProg, "uColor");
+		uAlpha = glGetUniformLocation(sparkProg, "uAlpha");
+
+		// Crossed double ribbon (2 orthogonal quads) along -Z (0 -> -1) so sparks read from every angle
+		const float verts[12 * 5] = {
+		    -0.5f, 0.0f, 0.0f, 0.0f, 0.0f,  0.5f, 0.0f, 0.0f, 1.0f, 0.0f,  0.25f, 0.0f, -1.0f, 1.0f, 1.0f,
+		    -0.5f, 0.0f, 0.0f, 0.0f, 0.0f,  0.25f, 0.0f, -1.0f, 1.0f, 1.0f, -0.25f, 0.0f, -1.0f, 0.0f, 1.0f,
+		     0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f,  0.5f, 0.0f, 1.0f, 0.0f,  0.0f,  0.25f, -1.0f, 1.0f, 1.0f,
+		     0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f,  0.25f, -1.0f, 1.0f, 1.0f, 0.0f, -0.25f, -1.0f, 0.0f, 1.0f,
+		};
+		glGenVertexArrays(1, &sparkVao);
+		glGenBuffers(1, &sparkVbo);
+		glBindVertexArray(sparkVao);
+		glBindBuffer(GL_ARRAY_BUFFER, sparkVbo);
+		glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
+		glEnableVertexAttribArray(0);
+		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void *)0);
+		glEnableVertexAttribArray(1);
+		glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void *)(3 * sizeof(float)));
+		glBindVertexArray(0);
+	}
+
+	const int hotBoost = (item->input.reserves > 0) || (item->input.fireSpeed >= 2);
+	const int blueFire = (item->input.fireSpeed >= 3) || (item->input.reserves >= 2400);
+	const float steerBias = RenClamp((float)item->input.multDrift / 128.0f, -1.0f, 1.0f);
+	const int rearWheels[2] = {REN_WHEEL_RL, REN_WHEEL_RR};
+
+	glDisable(GL_CULL_FACE);
+	glDepthMask(GL_FALSE);
+	glEnable(GL_BLEND);
+	glBlendEquation(GL_FUNC_ADD);
+	glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+	glUseProgram(sparkProg);
+	glUniformMatrix3fv(uView, 1, GL_FALSE, view9);
+	glUniform3fv(uCamPos, 1, cam);
+	glUniformMatrix4fv(uProj, 1, GL_FALSE, proj.m);
+	glBindVertexArray(sparkVao);
+
+	for (int wi = 0; wi < 2; wi++)
+	{
+		const RenVec3 wc = a->wheelCenter[rearWheels[wi]];
+		const float sideSign = (wi == 0) ? -1.0f : 1.0f;
+		for (int s = 0; s < 3; s++)
+		{
+			const float phase = g_renEnvTime * 38.0f + (float)(wi * 7 + s * 11) + item->world[0][3] * 0.05f;
+			const float pulse = 0.65f + 0.35f * sinf(phase);
+			const float yaw = (-0.28f * steerBias) + sideSign * (0.14f + 0.16f * (float)s) + 0.12f * cosf(phase * 1.3f);
+			const float pitch = 0.16f + 0.14f * (float)s + 0.08f * sinf(phase * 1.7f);
+			const float width = 0.055f * (0.8f + 0.35f * pulse);
+			const float len = (0.48f + 0.22f * (float)s) * (hotBoost ? 1.25f : 1.0f) * pulse;
+			const RenQuat rq = RenQMul(RenQAxisAngle(RenV3(0.0f, 1.0f, 0.0f), yaw), RenQAxisAngle(RenV3(1.0f, 0.0f, 0.0f), pitch));
+			const RenMat4 local = RenM4FromTRS(RenV3(wc.x + sideSign * 0.05f, 0.06f, wc.z - 0.10f), rq, RenV3(width, width, len));
+			const RenMat4 sw = RenM4Mul(kartWorld, local);
+			glUniformMatrix4fv(uWorld, 1, GL_FALSE, sw.m);
+			if (blueFire)
+			{
+				glUniform3f(uColor, 0.28f, 0.78f, 1.00f);
+			}
+			else if (hotBoost)
+			{
+				glUniform3f(uColor, 1.00f, 0.42f, 0.08f);
+			}
+			else
+			{
+				glUniform3f(uColor, 1.00f, 0.78f, 0.18f);
+			}
+			glUniform1f(uAlpha, 0.78f * pulse);
+			glDrawArrays(GL_TRIANGLES, 0, 12);
+		}
+	}
+
+	glBindVertexArray(0);
+	glUseProgram(0);
+}
+
 internal void Ren_Hd_DrawActor(const struct RenItem *item)
 {
 	const struct RenAssets *a = &s_renSets[item->set];
@@ -2778,6 +2895,10 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	if (item->kind == REN_ACTOR_CRASH_KART && item->input.extras != 0 && !item->riderPosed && !item->isGhost)
 	{
 		Ren_Extra_Draw(item);
+	}
+	if (item->kind == REN_ACTOR_CRASH_KART && item->input.hasDriver && item->input.kartState == KS_DRIFTING && !item->riderPosed && !item->isGhost && !item->inMud)
+	{
+		Ren_Hd_DrawDriftSparks(item, a, kartWorld, view9, cam, proj);
 	}
 
 	glFrontFace(GL_CCW);

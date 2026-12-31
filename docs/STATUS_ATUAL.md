@@ -4,6 +4,14 @@
 > repositório; sem eles, cada item volta sozinho ao visual clássico. A exceção é a voz do Capivara Elétrica, em
 > `assets_src/voz_capivara/`.
 
+## 31/12 — Entrega 7: 7 arenas de batalha, faíscas volumétricas de drift e rim-light/especular nos karts
+- **As 7 arenas de batalha reconstruídas (`lvl18`..`lvl24`)** (`tools/cenario/arenas_batalha.py`):
+  - *Skull Rock*, *Nitro Court*, *Parking Lot*, *Rocky Road*, *Lab Basement*, *Rampage Ruins* e *The North Bowl* com escultura estratificada watertight + AO (`esculpir.py`, preservando `cena.bin.orig`), horizonte 360° e montanhas/mesas temáticas nas 6 arenas a céu aberto e props 3D fora do perímetro de batalha.
+- **VFX de drift e iluminação de kart** (`source/renaissance/ren_hd.c`):
+  - Faíscas volumétricas HD nos pneus traseiros durante o powerslide (`Ren_Hd_DrawDriftSparks`), com intensidade e cor dinâmicas (dourado → laranja quente → azul-branco conforme reserva/turbo).
+  - Brilho especular de verniz (*clearcoat*) e *rim-light* tingido pelo céu refinados para destacar a carroceria dos karts em pistas claras e túneis escuros.
+- **Testes**: `ctest` 5/5 passaram; validação visual em jogo do drift ativo (`shots/entrega7/drift_grid.png`).
+
 ## 31/12 — Entregas 2 a 6: chefes, pódio clássico PBR, atmosfera global, 5 hubs da Aventura e 17 pistas
 - **Correções e cenas de chefes/pódio (Entrega 2)**:
   - Lama de *Tiny Arena* (`ren_game.c`, `ren_hd.c`): corrigidos o afundamento do kart e o deslocamento da sombra na lama (`item->inMud` + trava visual de altura).

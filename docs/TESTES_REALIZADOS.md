@@ -1,5 +1,10 @@
 # Testes realizados
 
+## Entrega 7 (31/12)
+- `ctest --test-dir build`: **5/5 passaram** (`1.41s`).
+- Validação visual em jogo (1280×720 HD): drift ativo em *Crash Cove* (`shots/entrega7/drift_grid.png`) confirmando faíscas volumétricas saindo dos dois pneus traseiros e realce especular/rim-light na carroceria do kart sem artefatos.
+- Reconstrução das 7 arenas de batalha (`lvl18`..`lvl24`) executada com backup `.orig` em todas as fases.
+
 ## Entregas 2 a 6 (31/12)
 - `ctest --test-dir build`: **5/5 passaram** (`ctr_native_version`, `ctr_visibility_raw_copy_regression`, `ctr_match_unit`, `ctr_particle_renderer_smoke`, `ctr_gte_gpl_shift_regression`).
 - Equivalência Classic × HD (`tools/run_equivalence.sh`): **5/5 cenários 100% idênticos quadro a quadro** (41.677 quadros) após as alterações de motor, iluminação, sombras, névoa, turbo volumétrico e correções da Entrega 2.
