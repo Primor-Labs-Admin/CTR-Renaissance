@@ -4,6 +4,15 @@
 > repositório; sem eles, cada item volta sozinho ao visual clássico. A exceção é a voz do Capivara Elétrica, em
 > `assets_src/voz_capivara/`.
 
+## 01/01 — Entrega 8: pórtico de largada HD PBR 2K e iluminação por fase nos atores dinâmicos
+- **Pórtico de largada HD PBR (`startbanner.rcg`)** (`tools/atores/portico_largada.py`):
+  - Reconstruído do zero preservando os 25 ossos clássicos (`startbanner.rcg.orig`): faixa de corrida xadrez/azul/vermelha com emblema `START` nítido, treliça metálica gunmetal com rebites, cabeceiras laterais e 4 refletores superiores com aros cromados e lentes iluminadas.
+  - Texturas PBR 2K completas (`basecolor.jpg`, `normal.png`, `orm.jpg`) em `assets_hd/startbanner/textures/`.
+- **Iluminação por fase em todos os atores `.rcg`** (`source/renaissance/ren_cage.c`):
+  - Ligado `Ren_EnvLight_ForLevel(item->levelID)` no renderizador de gaiola para que pórticos, caixas, barris, tochas, chefes e pódio acompanhem a paleta solar/ambiente de cada pista.
+  - Removido o `castlesign.rcg` corrompido (0 bytes) para evitar falha de carregamento em *Cortex Castle*.
+- **Testes**: `ctest` 5/5 passaram (`0.37s`); inspeção visual da largada em *Crash Cove* (`shots/entrega8/portico_grid.png`).
+
 ## 31/12 — Entrega 7: 7 arenas de batalha, faíscas volumétricas de drift e rim-light/especular nos karts
 - **As 7 arenas de batalha reconstruídas (`lvl18`..`lvl24`)** (`tools/cenario/arenas_batalha.py`):
   - *Skull Rock*, *Nitro Court*, *Parking Lot*, *Rocky Road*, *Lab Basement*, *Rampage Ruins* e *The North Bowl* com escultura estratificada watertight + AO (`esculpir.py`, preservando `cena.bin.orig`), horizonte 360° e montanhas/mesas temáticas nas 6 arenas a céu aberto e props 3D fora do perímetro de batalha.

@@ -1,5 +1,9 @@
 # Testes realizados
 
+## Entrega 8 (01/01)
+- `ctest --test-dir build`: **5/5 passaram** (`0.37s`).
+- Validação visual em jogo (1280×720 HD): largada em *Crash Cove* (`shots/entrega8/portico_grid.png`) confirmando o pórtico PBR 2K (`START`, treliça metálica, 4 refletores cromados, ondulação suave nos 25 ossos) e iluminação integrada ao ambiente da fase.
+
 ## Entrega 7 (31/12)
 - `ctest --test-dir build`: **5/5 passaram** (`1.41s`).
 - Validação visual em jogo (1280×720 HD): drift ativo em *Crash Cove* (`shots/entrega7/drift_grid.png`) confirmando faíscas volumétricas saindo dos dois pneus traseiros e realce especular/rim-light na carroceria do kart sem artefatos.

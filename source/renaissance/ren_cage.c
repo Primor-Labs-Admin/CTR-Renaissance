@@ -1213,10 +1213,13 @@ internal void Ren_Cage_Draw(const struct RenItem *item)
 	glUniform3f(s_renU.up, up.x, up.y, up.z);
 	glUniform3f(s_renU.keyDir, key.x, key.y, key.z);
 	glUniform3f(s_renU.fillDir, fill.x, fill.y, fill.z);
-	glUniform3f(s_renU.keyColor, 2.05f, 1.95f, 1.80f);
-	glUniform3f(s_renU.fillColor, 0.30f, 0.46f, 0.80f);
-	glUniform3f(s_renU.sky, 0.30f, 0.36f, 0.46f);
-	glUniform3f(s_renU.ground, 0.12f, 0.14f, 0.16f);
+	{
+		const struct RenEnvLight env = (!item->screenSpace && !item->stage) ? Ren_EnvLight_ForLevel(item->levelID) : Ren_EnvLight_ForLevel(-1);
+		glUniform3f(s_renU.keyColor, env.key[0] * 0.78f, env.key[1] * 0.78f, env.key[2] * 0.78f);
+		glUniform3f(s_renU.fillColor, env.fill[0] * 0.85f, env.fill[1] * 0.85f, env.fill[2] * 0.85f);
+		glUniform3f(s_renU.sky, env.sky[0] * 0.65f, env.sky[1] * 0.65f, env.sky[2] * 0.65f);
+		glUniform3f(s_renU.ground, env.ground[0] * 0.55f, env.ground[1] * 0.55f, env.ground[2] * 0.55f);
+	}
 	if (surf != NULL || Ren_Cage_Stage(NULL, NULL))
 	{
 		glUniform3f(s_renU.keyColor, 2.75f, 2.55f, 2.30f);
