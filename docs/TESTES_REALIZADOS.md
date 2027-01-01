@@ -1,5 +1,8 @@
 # Testes realizados
 
+## Entrega 9 (01/01)
+- `ctest --test-dir build`: **5/5 passaram** (`0.35s`) após adição do canal `uEmissive` em `ren_hd.c`, `ren_scene.c` e `ren_cage.c`.
+
 ## Entrega 8 (01/01)
 - `ctest --test-dir build`: **5/5 passaram** (`0.37s`).
 - Validação visual em jogo (1280×720 HD): largada em *Crash Cove* (`shots/entrega8/portico_grid.png`) confirmando o pórtico PBR 2K (`START`, treliça metálica, 4 refletores cromados, ondulação suave nos 25 ossos) e iluminação integrada ao ambiente da fase.

@@ -749,6 +749,7 @@ internal void Ren_Scene_Program(const float *view9, const float *cam, RenMat4 pr
 	glUniform3f(s_renU.ground, env.ground[0] * 0.92f, env.ground[1] * 0.92f, env.ground[2] * 0.92f);
 	glUniform3f(s_renU.up, up.x, up.y, up.z);
 	glUniform3f(s_renU.tint, 1.0f, 1.0f, 1.0f);
+	glUniform3f(s_renU.emissive, 0.0f, 0.0f, 0.0f);
 	glUniform1f(s_renU.exposure, 1.0f);
 	glUniform1f(s_renU.aoFloor, 0.0f);
 	glUniform1f(s_renU.toon, 0.0f);

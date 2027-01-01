@@ -4,6 +4,13 @@
 > repositório; sem eles, cada item volta sozinho ao visual clássico. A exceção é a voz do Capivara Elétrica, em
 > `assets_src/voz_capivara/`.
 
+## 01/01 — Entrega 9: brilho emissivo PBR seletivo em itens, obstáculos e colecionáveis
+- **Canal emissivo PBR (`uEmissive`)** (`source/renaissance/ren_hd.c`, `ren_scene.c`, `ren_cage.c`):
+  - Adicionado suporte a emissão própria integrada à névoa atmosférica e ao bloom do pós-processamento.
+  - Brilho próprio e pulsação suave configurados em `ren_cage.c` para caixas Nitro (verde neon), caixas TNT (vermelho alerta), frascos verdes/vermelhos, cristais (magenta), gemas, relíquias, fichas CTR, chaves, troféus, lanternas/jatos de chama (tremulação quente) e warpballs (ciano elétrico).
+- **Auditoria de modelos secundários**: confirmado que os 6 animais/criaturas de pista (`armadillo`, `bear`, `plant`, `seal`, `spider`, `turtle`) já estão presentes e ativos em `assets_hd/atores/*.rcg` com iluminação por fase.
+- **Testes**: `ctest` 5/5 passaram (`0.35s`).
+
 ## 01/01 — Entrega 8: pórtico de largada HD PBR 2K e iluminação por fase nos atores dinâmicos
 - **Pórtico de largada HD PBR (`startbanner.rcg`)** (`tools/atores/portico_largada.py`):
   - Reconstruído do zero preservando os 25 ossos clássicos (`startbanner.rcg.orig`): faixa de corrida xadrez/azul/vermelha com emblema `START` nítido, treliça metálica gunmetal com rebites, cabeceiras laterais e 4 refletores superiores com aros cromados e lentes iluminadas.

@@ -1220,6 +1220,48 @@ internal void Ren_Cage_Draw(const struct RenItem *item)
 		glUniform3f(s_renU.sky, env.sky[0] * 0.65f, env.sky[1] * 0.65f, env.sky[2] * 0.65f);
 		glUniform3f(s_renU.ground, env.ground[0] * 0.55f, env.ground[1] * 0.55f, env.ground[2] * 0.55f);
 	}
+	// Selective emissive glow for glowing hazards, collectibles, and trackside lamps
+	{
+		float em[3] = {0.0f, 0.0f, 0.0f};
+		const float pulse = 0.82f + 0.18f * sinf(g_renEnvTime * 5.2f + world.m[12] * 0.01f);
+		if (a != NULL)
+		{
+			if (strcmp(a->name, "crate_nitro") == 0)
+			{
+				em[0] = 0.06f * pulse; em[1] = 0.54f * pulse; em[2] = 0.05f * pulse;
+			}
+			else if (strcmp(a->name, "crate_tnt") == 0)
+			{
+				em[0] = 0.30f; em[1] = 0.04f; em[2] = 0.02f;
+			}
+			else if (strcmp(a->name, "beakergreen") == 0)
+			{
+				em[0] = 0.05f * pulse; em[1] = 0.48f * pulse; em[2] = 0.08f * pulse;
+			}
+			else if (strcmp(a->name, "beakerred") == 0)
+			{
+				em[0] = 0.48f * pulse; em[1] = 0.06f * pulse; em[2] = 0.04f * pulse;
+			}
+			else if (strcmp(a->name, "crystal") == 0)
+			{
+				em[0] = 0.42f * pulse; em[1] = 0.10f * pulse; em[2] = 0.56f * pulse;
+			}
+			else if (strncmp(a->name, "gem1", 4) == 0 || strncmp(a->name, "relic", 5) == 0 || strncmp(a->name, "token", 5) == 0 || strcmp(a->name, "key") == 0 || strcmp(a->name, "trophylow") == 0)
+			{
+				em[0] = 0.16f * pulse; em[1] = 0.14f * pulse; em[2] = 0.10f * pulse;
+			}
+			else if (strcmp(a->name, "lantern") == 0 || strcmp(a->name, "hanginglamp") == 0 || strcmp(a->name, "introlamp") == 0 || strcmp(a->name, "flamejet") == 0)
+			{
+				const float flick = 0.85f + 0.15f * sinf(g_renEnvTime * 19.0f + world.m[14] * 0.03f);
+				em[0] = 0.45f * flick; em[1] = 0.24f * flick; em[2] = 0.06f * flick;
+			}
+			else if (strcmp(a->name, "warpball") == 0)
+			{
+				em[0] = 0.12f * pulse; em[1] = 0.44f * pulse; em[2] = 0.68f * pulse;
+			}
+		}
+		glUniform3f(s_renU.emissive, em[0], em[1], em[2]);
+	}
 	if (surf != NULL || Ren_Cage_Stage(NULL, NULL))
 	{
 		glUniform3f(s_renU.keyColor, 2.75f, 2.55f, 2.30f);

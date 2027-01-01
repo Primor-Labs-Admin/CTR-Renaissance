@@ -354,7 +354,7 @@ global_variable GLuint s_renDefaultTex[REN_TEX_COUNT];
 global_variable struct
 {
 	GLint world, view, camPos, proj, joints, skinned, base, normal, orm, fx, keyDir, keyColor, fillDir, fillColor, sky, ground, up, alpha, tint, exposure,
-	    aoFloor, shadow, toon, kart, mat, mLayer, mScale, sceneShadow, sceneShadowMat, sceneShadowOn, fogCol, fogRange;
+	    aoFloor, shadow, toon, kart, mat, mLayer, mScale, sceneShadow, sceneShadowMat, sceneShadowOn, fogCol, fogRange, emissive;
 } s_renU;
 
 // frame statistics (reset every presented frame)
@@ -590,6 +590,7 @@ global_variable const char s_renPbrFs[] =
     "uniform float uShadowReal;\n"
     "uniform float uToon;\n"
     "uniform float uKart;\n"
+    "uniform vec3 uEmissive;\n"
     "out vec4 oColor;\n"
     "vec3 applyAtmos(vec3 c, vec3 wp){\n"
     "  if (uFogCol.a <= 0.001) return c;\n"
@@ -800,6 +801,7 @@ global_variable const char s_renPbrFs[] =
     "    vec3 rimCol = mix(mix(hue, vec3(1.0, 0.97, 0.88), 0.55), mix(uSky, vec3(1.0, 0.98, 0.90), 0.55), 0.35 * uKart);\n"
     "    t += rimCol * rim * (0.34 + 0.30 * sheen + 0.14 * uKart) * (1.0 - 0.55 * metal);\n"
     "    c = mix(c, t, uToon);\n"
+    "    c += uEmissive * (0.35 + 0.65 * base);\n"
     "    c = applyAtmos(c, vWorldPos);\n"
     "    c *= uExposure;\n"
     "    float tl = dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
@@ -810,6 +812,7 @@ global_variable const char s_renPbrFs[] =
     "    oColor = vec4(c, uAlpha);\n"
     "    return;\n"
     "  }\n"
+    "  c += uEmissive * (0.35 + 0.65 * base);\n"
     "  c = applyAtmos(c, vWorldPos);\n"
     "  c *= uExposure;\n"
     // gentle shoulder: keeps the saturated cartoon palette, avoids clipping
@@ -1396,6 +1399,7 @@ void Ren_Init(void)
 		s_renU.sceneShadowOn = glGetUniformLocation(s_renPbrProg, "uSceneShadowOn");
 		s_renU.fogCol = glGetUniformLocation(s_renPbrProg, "uFogCol");
 		s_renU.fogRange = glGetUniformLocation(s_renPbrProg, "uFogRange");
+		s_renU.emissive = glGetUniformLocation(s_renPbrProg, "uEmissive");
 		glUseProgram(s_renPbrProg);
 		// The PSX renderer owns texture units 0 and 1.
 		glUniform1i(s_renU.base, REN_TEX_UNIT0 + 0);
@@ -2767,6 +2771,7 @@ internal void Ren_Hd_DrawActor(const struct RenItem *item)
 	}
 	glUniform3f(s_renU.up, up.x, up.y, up.z);
 	glUniform3f(s_renU.tint, 1.0f, 1.0f, 1.0f);
+	glUniform3f(s_renU.emissive, 0.0f, 0.0f, 0.0f);
 	glUniform1f(s_renU.exposure, 1.0f);
 	glUniform1f(s_renU.aoFloor, 0.0f);
 	glUniform1f(s_renU.toon, g_ren.cartoon ? 1.0f : 0.0f);
