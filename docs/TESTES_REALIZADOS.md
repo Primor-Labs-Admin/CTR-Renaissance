@@ -1,7 +1,13 @@
 # Testes realizados
 
 ## Entrega 9 (01/01)
-- `ctest --test-dir build`: **5/5 passaram** (`0.35s`) após adição do canal `uEmissive` em `ren_hd.c`, `ren_scene.c` e `ren_cage.c`.
+- `ctest --test-dir build`: **5/5 passaram** (`1.70s`) após adição do canal `uEmissive` em `ren_hd.c`, `ren_scene.c` e `ren_cage.c`.
+- Equivalência Classic × HD (`tools/run_equivalence.sh`): **5/5 cenários 100% idênticos quadro a quadro** (41.677 quadros: `race_full_crash` 5182, `race_full_crash_adversario` 5206, `cup_probe` 21500, `vs2p_duas_voltas` 3743, `timetrial_ghost` 6046; zero divergência).
+- Validação visual em jogo (1920×1080 / 1280×720 headless HD):
+  - *Tiger Temple* (`shots/entrega9/tiger_temple/c6.png`, `folha_b.png`): frasco verde (`beakergreen`) com brilho emissivo verde neon e jatos de chama (`flamejet`) com brilho quente laranja/âmbar no túnel escuro, sem artefatos.
+  - Seleção de personagens (`shots/entrega9/select/s4_ngin.png`): olho cibernético vermelho do N. Gin com brilho emissivo nítido preservando o sombreamento metálico do rosto.
+  - *Hot Air Skyway* (`shots/entrega9/hot_air_skyway/folha_a.png`, `folha_b.png`) e *Tiny Arena* (`shots/entrega9/tiny_arena/folha_a.png`, `folha_b.png`): conferência geral de iluminação, névoa, lama e estabilidade visual sem regressões.
+  - Prévias em vídeo HD (`assets_hd/videos/lvl00.rmj`..`lvl24.rmj`, grade em `shots/entrega9/previas_grid.png`): 25/25 regravadas (18 corridas com 401 quadros, 7 arenas com 420 quadros) e conferidas visualmente sem quadros corrompidos ou telas pretas.
 
 ## Entrega 8 (01/01)
 - `ctest --test-dir build`: **5/5 passaram** (`0.37s`).

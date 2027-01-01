@@ -801,7 +801,8 @@ global_variable const char s_renPbrFs[] =
     "    vec3 rimCol = mix(mix(hue, vec3(1.0, 0.97, 0.88), 0.55), mix(uSky, vec3(1.0, 0.98, 0.90), 0.55), 0.35 * uKart);\n"
     "    t += rimCol * rim * (0.34 + 0.30 * sheen + 0.14 * uKart) * (1.0 - 0.55 * metal);\n"
     "    c = mix(c, t, uToon);\n"
-    "    c += uEmissive * (0.35 + 0.65 * base);\n"
+    "    vec3 emAdd = (uEmissive.r < -0.5) ? vec3(1.15, 0.14, 0.05) * smoothstep(0.42, 0.70, base.r - max(base.g, base.b)) : uEmissive * (0.35 + 0.65 * base);\n"
+    "    c += emAdd;\n"
     "    c = applyAtmos(c, vWorldPos);\n"
     "    c *= uExposure;\n"
     "    float tl = dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
@@ -812,7 +813,8 @@ global_variable const char s_renPbrFs[] =
     "    oColor = vec4(c, uAlpha);\n"
     "    return;\n"
     "  }\n"
-    "  c += uEmissive * (0.35 + 0.65 * base);\n"
+    "  vec3 emAdd = (uEmissive.r < -0.5) ? vec3(1.15, 0.14, 0.05) * smoothstep(0.42, 0.70, base.r - max(base.g, base.b)) : uEmissive * (0.35 + 0.65 * base);\n"
+    "  c += emAdd;\n"
     "  c = applyAtmos(c, vWorldPos);\n"
     "  c *= uExposure;\n"
     // gentle shoulder: keeps the saturated cartoon palette, avoids clipping
@@ -2463,10 +2465,18 @@ internal void Ren_Hd_DrawActorGeometry(const struct RenItem *item, const struct 
 		}
 		glUniformMatrix4fv(s_renU.joints, crash->jointCount, GL_FALSE, joints[0].m);
 		glUniform1f(s_renU.kart, 0.0f);
+		if (item->set == 4) // N. Gin: subtle emissive glow on his red cybernetic eye
+		{
+			glUniform3f(s_renU.emissive, -1.0f, 0.0f, 0.0f);
+		}
 		Ren_Hd_BindTextures(a->crashTex);
 		for (int p = 0; p < crash->primCount; p++)
 		{
 			Ren_Hd_DrawPrim(&crash->prims[p], crashWorld);
+		}
+		if (item->set == 4)
+		{
+			glUniform3f(s_renU.emissive, 0.0f, 0.0f, 0.0f);
 		}
 	}
 }

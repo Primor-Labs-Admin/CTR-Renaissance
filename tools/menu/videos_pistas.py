@@ -10,7 +10,7 @@ def grava(lev, tmp):
     else:
       for k in range(5): L += ['dump on', 'wait 160', 'dump off', 'wait 640']
     open(rot, 'w').write('\n'.join(L + ['exit']) + '\n')
-    e = dict(os.environ, REN_RECORD_LEVEL=str(lev), SDL_AUDIODRIVER='dummy'); d = f'{R}/source/build-ubuntu'
+    e = dict(os.environ, REN_RECORD_LEVEL=str(lev), SDL_AUDIODRIVER='dummy'); d = f'{R}/source/build' if os.path.isdir(f'{R}/source/build') else f'{R}/source/build-ubuntu'
     r = subprocess.run(['nice', './ctr_native', '--ren-headless', '--ren-turbo', '--ren-mode', 'hd', '--ren-size', '1280x720', '--ren-script', rot, '--ren-dump', mp4, '--ren-trace', f'{tmp}/t{lev:02d}.txt'], cwd=d, env=e, timeout=280,
                        stdout=open(f'{tmp}/l{lev:02d}.log', 'w'), stderr=subprocess.STDOUT).returncode
     corte = ''
