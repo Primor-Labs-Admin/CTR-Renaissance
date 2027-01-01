@@ -35,6 +35,7 @@ struct RenUiFrame
 	struct
 	{
 		float x, y, w, h;
+		int hl;
 	} panel[REN_UI_PANELS];
 	struct
 	{
@@ -190,12 +191,21 @@ void Ren_Ui_MenuBox(void *menu, int gx, int gy, int gw, int gh, int small)
 	}
 }
 
+global_variable int s_ruiNextPanelHl;
+
+void Ren_Ui_NextPanelHighlight(int style)
+{
+	s_ruiNextPanelHl = style;
+}
+
 // A panel of any other screen, in the place of the game's own box. 0 = draw the original.
 int Ren_Ui_Panel(int gx, int gy, int gw, int gh, u32 *ot)
 {
 	struct RenUiFrame *f;
 	float x1, y1;
 	int i;
+	const int hl = s_ruiNextPanelHl;
+	s_ruiNextPanelHl = 0;
 	if (!Ren_Ui_Active() || gw <= 0 || gh <= 0)
 	{
 		return 0;
@@ -210,6 +220,7 @@ int Ren_Ui_Panel(int gx, int gy, int gw, int gh, u32 *ot)
 	Ren_Select_FromGame((float)(gx + gw), (float)(gy + gh), &x1, &y1);
 	f->panel[i].w = x1 - f->panel[i].x;
 	f->panel[i].h = y1 - f->panel[i].y;
+	f->panel[i].hl = hl;
 	Ren_Select_Queue(REN_UI_PANEL, s_rui.head * REN_UI_PANELS + i, ot);
 	return 1;
 }
@@ -516,12 +527,28 @@ internal void Ren_Ui_FitText(const char *text, float x, float y, float size, flo
 	Ren_Select_Text(text, x, y, (w > room) ? size * room / w : size, align, a, b, outline, 0.0f);
 }
 
-internal void Ren_Ui_DrawPanel(float x, float y, float w, float h)
+internal void Ren_Ui_DrawPanelEx(float x, float y, float w, float h, int hl, float time)
 {
 	const struct RenSelColor edge = {0.30f, 0.68f, 0.96f, 0.95f}, in = {0.010f, 0.200f, 0.420f, 0.90f}, in2 = {0.005f, 0.110f, 0.270f, 0.93f};
+	if (hl > 0)
+	{
+		const float pulse = 2.5f + 2.5f * sinf(time * 6.0f);
+		const struct RenSelColor hlEdge = (hl == 2) ? (struct RenSelColor){0.42f, 1.00f, 0.45f, 1.0f} : (struct RenSelColor){1.00f, 0.84f, 0.16f, 1.0f};
+		const struct RenSelColor hlIn1 = (hl == 2) ? (struct RenSelColor){0.08f, 0.44f, 0.16f, 0.94f} : (struct RenSelColor){0.36f, 0.22f, 0.03f, 0.94f};
+		const struct RenSelColor hlIn2 = (hl == 2) ? (struct RenSelColor){0.04f, 0.26f, 0.10f, 0.96f} : (struct RenSelColor){0.20f, 0.11f, 0.02f, 0.96f};
+		Ren_Select_Shadow(x + w * 0.5f + 6.0f, y + h * 0.5f + 10.0f, w * 0.5f + pulse, h * 0.5f + pulse, 22.0f, 0.46f);
+		Ren_Select_Poly(x - pulse, y - pulse, x + w + pulse, y - pulse, x + w + pulse, y + h + pulse, x - pulse, y + h + pulse, hlEdge, hlEdge);
+		Ren_Select_Poly(x + 6.0f, y + 6.0f, x + w - 6.0f, y + 6.0f, x + w - 6.0f, y + h - 6.0f, x + 6.0f, y + h - 6.0f, hlIn1, hlIn2);
+		return;
+	}
 	Ren_Select_Shadow(x + w * 0.5f + 6.0f, y + h * 0.5f + 10.0f, w * 0.5f, h * 0.5f, 18.0f, 0.36f);
 	Ren_Select_Poly(x, y, x + w, y, x + w, y + h, x, y + h, edge, edge);
 	Ren_Select_Poly(x + 4.0f, y + 4.0f, x + w - 4.0f, y + 4.0f, x + w - 4.0f, y + h - 4.0f, x + 4.0f, y + h - 4.0f, in, in2);
+}
+
+internal void Ren_Ui_DrawPanel(float x, float y, float w, float h)
+{
+	Ren_Ui_DrawPanelEx(x, y, w, h, 0, 0.0f);
 }
 
 internal void Ren_Ui_DrawRow(const char *text, float x, float y, float w, float h, float size, int sel, int locked, float time)
@@ -943,7 +970,7 @@ internal void Ren_Ui_Draw(const struct RenItem *item)
 		else if (item->kind == REN_UI_PANEL)
 		{
 			const int i = item->set % REN_UI_PANELS;
-			Ren_Ui_DrawPanel(f->panel[i].x, f->panel[i].y, f->panel[i].w, f->panel[i].h);
+			Ren_Ui_DrawPanelEx(f->panel[i].x, f->panel[i].y, f->panel[i].w, f->panel[i].h, f->panel[i].hl, f->time);
 			Ren_Ui_Flush(sheet, s_rsel.tex);
 		}
 		else

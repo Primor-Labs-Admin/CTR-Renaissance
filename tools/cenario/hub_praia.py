@@ -182,57 +182,90 @@ def build_islands(cx, cz, sea_y, rng, new_inst):
 
 
 def populate_hub_props(base_meshes, existing_inst, sea_y, rng, new_inst):
-    """Posiciona palmeiras, bananeiras e rochas costeiras nas bordas/morros de N. Sanity Beach."""
+    """Posiciona palmeiras, bananeiras, rochas costeiras e mirantes tropicais em N. Sanity Beach."""
     v0 = base_meshes[0][0]
     p = v0['p']
     n = v0['n']
 
     # Área dirigível baixa (y < 460 e plano) + portais existentes: zona de exclusão para não atrapalhar o kart
-    road_pts = p[(n[:, 1] > 0.72) & (p[:, 1] < 460.0)][::8]
+    road_pts = p[(n[:, 1] > 0.72) & (p[:, 1] < 460.0)][::6]
     portal_pts = np.array([[m[3], m[7], m[11]] for _, m in existing_inst], dtype=np.float32)
 
-    def far_from_road(x, z, min_d=950.0):
+    def far_from_road(x, z, min_d=700.0, portal_d=1150.0):
         if len(road_pts):
             d2 = (road_pts[:, 0] - x) ** 2 + (road_pts[:, 2] - z) ** 2
             if d2.min() < min_d * min_d:
                 return False
         if len(portal_pts):
             d2 = (portal_pts[:, 0] - x) ** 2 + (portal_pts[:, 2] - z) ** 2
-            if d2.min() < 1200.0 ** 2:
+            if d2.min() < portal_d * portal_d:
                 return False
         return True
 
-    # Candidatos nos topos de morros / encostas suaves ao redor da praia (y entre 520 e 1650)
-    hill_mask = (n[:, 1] > 0.65) & (p[:, 1] > 520.0) & (p[:, 1] < 1650.0)
+    # 1. Palmeiras e bananeiras em topos de morros, platôs e encostas ao redor de todo o hub
+    hill_mask = (n[:, 1] > 0.56) & (p[:, 1] > 260.0) & (p[:, 1] < 2200.0)
     hill_pts = p[hill_mask]
     order = rng.permutation(len(hill_pts))
 
     placed_trees = []
-    # Palmeiras e bananeiras nas cristas e encostas ao redor do hub
     for idx in order:
-        if len(placed_trees) >= 34:
+        if len(placed_trees) >= 72:
             break
         x, y, z = float(hill_pts[idx, 0]), float(hill_pts[idx, 1]), float(hill_pts[idx, 2])
-        if not far_from_road(x, z, min_d=880.0):
+        min_r = 660.0 if y > 480.0 else 760.0
+        if not far_from_road(x, z, min_d=min_r, portal_d=1150.0):
             continue
-        if any(math.hypot(x - ox, z - oz) < 1150.0 for ox, oz in placed_trees):
+        if any(math.hypot(x - ox, z - oz) < 780.0 for ox, oz in placed_trees):
             continue
         placed_trees.append((x, z))
-        if rng.random() < 0.68:
-            new_inst.append(make_inst('palmeira', x, y - 35.0, z, rng.uniform(2200, 3200), rng.uniform(0, 6.28), rng.uniform(-0.14, 0.14)))
+        if rng.random() < 0.58:
+            new_inst.append(make_inst('palmeira', x, y - 38.0, z, rng.uniform(2100, 3400), rng.uniform(0, 6.28), rng.uniform(-0.16, 0.16)))
         else:
-            new_inst.append(make_inst('bananeira', x, y - 25.0, z, rng.uniform(1300, 1950), rng.uniform(0, 6.28), rng.uniform(-0.08, 0.08)))
+            new_inst.append(make_inst('bananeira', x, y - 28.0, z, rng.uniform(1350, 2150), rng.uniform(0, 6.28), rng.uniform(-0.10, 0.10)))
 
-    # Rochas costeiras no mar próximo ao contorno da ilha (fora da pista, no nível da água)
+    # 2. Aglomerados de rochas e bananeiras nas bordas elevadas próximas às enseadas e paredões
+    ledge_mask = (n[:, 1] > 0.45) & (p[:, 1] > 140.0) & (p[:, 1] < 1100.0)
+    ledge_pts = p[ledge_mask]
+    order_r = rng.permutation(len(ledge_pts))
+    placed_rocks = []
+    for idx in order_r:
+        if len(placed_rocks) >= 30:
+            break
+        x, y, z = float(ledge_pts[idx, 0]), float(ledge_pts[idx, 1]), float(ledge_pts[idx, 2])
+        if not far_from_road(x, z, min_d=580.0, portal_d=1050.0):
+            continue
+        if any(math.hypot(x - ox, z - oz) < 920.0 for ox, oz in placed_rocks):
+            continue
+        placed_rocks.append((x, z))
+        sz = rng.uniform(620.0, 1280.0)
+        new_inst.append(make_inst('rocha', x, y - 0.28 * sz, z, sz, rng.uniform(0, 6.28), rng.uniform(-0.18, 0.18)))
+
+    # 3. 2 torres/mirantes de madeira em pontos altos panorâmicos sobre a praia
+    high_mask = (n[:, 1] > 0.72) & (p[:, 1] > 850.0) & (p[:, 1] < 2100.0)
+    high_pts = p[high_mask]
+    order_t = rng.permutation(len(high_pts))
+    placed_towers = []
+    for idx in order_t:
+        if len(placed_towers) >= 2:
+            break
+        x, y, z = float(high_pts[idx, 0]), float(high_pts[idx, 1]), float(high_pts[idx, 2])
+        if not far_from_road(x, z, min_d=1150.0, portal_d=1500.0):
+            continue
+        if any(math.hypot(x - ox, z - oz) < 5000.0 for ox, oz in placed_towers):
+            continue
+        placed_towers.append((x, z))
+        new_inst.append(make_inst('torre', x, y - 40.0, z, rng.uniform(1750, 2100), rng.uniform(0, 6.28), 0.0))
+
+    # 4. Rochas costeiras no mar próximo ao contorno da ilha (fora da pista, no nível da água)
     cx = float(0.5 * (p[:, 0].min() + p[:, 0].max()))
     cz = float(0.5 * (p[:, 2].min() + p[:, 2].max()))
-    for k in range(18):
-        ang = 2.0 * math.pi * k / 18.0 + rng.uniform(-0.12, 0.12)
-        dist = rng.uniform(11800.0, 15200.0)
+    for k in range(22):
+        ang = 2.0 * math.pi * k / 22.0 + rng.uniform(-0.12, 0.12)
+        dist = rng.uniform(11200.0, 15200.0)
         rx = cx + math.cos(ang) * dist
         rz = cz + math.sin(ang) * dist
         if far_from_road(rx, rz, min_d=1400.0):
-            sz = rng.uniform(1100.0, 2200.0)
+            sz = rng.uniform(1100.0, 2300.0)
             new_inst.append(make_inst('rocha', rx, sea_y - 0.22 * sz, rz, sz, rng.uniform(0, 6.28), rng.uniform(-0.2, 0.2)))
 
 

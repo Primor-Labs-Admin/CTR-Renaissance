@@ -4,6 +4,18 @@
 > repositório; sem eles, cada item volta sozinho ao visual clássico. A exceção é a voz do Capivara Elétrica, em
 > `assets_src/voz_capivara/`.
 
+## 01/01 — Entrega 10: shader PBR triplanar em espaço de mundo nas 29 fases, costuras 100% estanques e correções de interface/hub
+- **Shader PBR triplanar em `trackTile()`** (`source/renaissance/ren_hd.c`):
+  - Materiais PBR 1024² (`areia`, `grama`, `rocha`, `madeira`, `pedra`, `neve`) agora amostrados em **triplanar no espaço de mundo** em dupla frequência (macro + micro-grão), eliminando o esticamento das UVs originais do PS1 em todas as 29 fases (5 hubs da Aventura, 17 pistas de corrida e 7 arenas de batalha).
+  - Transição automática para rocha em encostas íngremes, normal mapping triplanar (*whiteout blend*), iluminação direcional solar + rebote hemisférico céu/solo, especular GGX/Fresnel e sombras PCF no padrão da *Crash Cove*.
+- **Escultura 100% estanque (zero frestas)** (`tools/cenario/esculpir.py`):
+  - Detecção de arestas abertas / *T-junctions* e quinas vivas com ancoragem automática, eliminando rasgos para o céu e frestas entre paredão e estrada; todas as 29 fases reconstruídas (`hub_praia.py` enriquecido com 82 props tropicais em *N. Sanity Beach*, `hubs_aventura.py`, `pistas_corrida.py`, `arenas_batalha.py`).
+- **Correções adicionais**:
+  - Porta dupla dos hubs da Aventura (`ren_cage.c`): `glFrontFace` ajustado para instâncias espelhadas (`det < 0`, `scale.x = -1`), igualando a iluminação das duas folhas.
+  - Seleção de save da Aventura (`SelectProfile.c`, `ren_ui.c`): destaque HD pulsante dourado/verde no slot selecionado ao navegar com o direcional.
+  - Blindagem de estado OpenGL (`native_renderer.c`, `ren_capivara.c`, `ren_menu.c`, `ren_world.c`): proteção contra vazamento de `GL_TEXTURE0` e normal `NaN`.
+- **Testes**: `ctest` 5/5 passaram (`0.38s`); inspeção visual antes/depois em *N. Sanity Beach* (`shots/entrega10/hub26_after.png`, `hub26_drive.png`) confirmando fim das frestas no paredão e salto de nitidez PBR.
+
 ## 01/01 — Entrega 9: brilho emissivo PBR seletivo em itens, obstáculos e colecionáveis
 - **Canal emissivo PBR (`uEmissive`)** (`source/renaissance/ren_hd.c`, `ren_scene.c`, `ren_cage.c`):
   - Adicionado suporte a emissão própria integrada à névoa atmosférica e ao bloom do pós-processamento.

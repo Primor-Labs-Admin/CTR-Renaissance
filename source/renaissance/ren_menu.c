@@ -120,6 +120,7 @@ internal void Ren_Menu_Init(void)
 		n += run;
 	}
 	glGenTextures(1, &s_rm.tex);
+	glActiveTexture(GL_TEXTURE0 + REN_TEX_UNIT0);
 	glBindTexture(GL_TEXTURE_2D, s_rm.tex);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, REN_FONT_ATLAS_W, REN_FONT_ATLAS_H, 0, GL_RED, GL_UNSIGNED_BYTE, atlas);
@@ -129,6 +130,7 @@ internal void Ren_Menu_Init(void)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE0);
 	free(atlas);
 
 	glGenVertexArrays(1, &s_rm.vao);

@@ -1296,6 +1296,14 @@ internal void Ren_Cage_Draw(const struct RenItem *item)
 	lastFrame = poseFrame + 1u;
 	glDisable(GL_BLEND);
 	glDisable(GL_CULL_FACE);
+	{
+		// Mirrored instances (e.g. Adventure Hub right-hand wooden doors with scale.x = -1) flip winding;
+		// adjust front-face orientation so gl_FrontFacing stays true and PBR normals are not inverted.
+		const float det = world.m[0] * (world.m[5] * world.m[10] - world.m[6] * world.m[9]) -
+		                  world.m[4] * (world.m[1] * world.m[10] - world.m[2] * world.m[9]) +
+		                  world.m[8] * (world.m[1] * world.m[6] - world.m[2] * world.m[5]);
+		glFrontFace(det < 0.0f ? GL_CW : GL_CCW);
+	}
 	if (front) // the classic mask is sorted over the ground it reaches into
 	{
 		glDepthRange(0.0, 0.02);
@@ -1337,6 +1345,7 @@ internal void Ren_Cage_Draw(const struct RenItem *item)
 	{
 		glDepthRange(0.0, 1.0);
 	}
+	glFrontFace(GL_CCW);
 	glBindVertexArray(0);
 	glUseProgram(0);
 	glDepthMask(GL_FALSE);

@@ -277,6 +277,9 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 		highlightRect.w = 0xd0;
 		highlightRect.h = 0x35;
 		CTR_Box_DrawClearBox(&highlightRect, highlightColor, 1, &GAME_TRACKER->backBuffer->otMem.uiOT[3], &GAME_TRACKER->backBuffer->primMem);
+#ifdef CTR_NATIVE
+		Ren_Ui_NextPanelHighlight((menuFlag & SELECT_PROFILE_DRAW_STYLE_GREEN) ? 2 : 1);
+#endif
 	}
 	RECTMENU_DrawInnerRect(&profileRect, (s16)menuFlag, &GAME_TRACKER->backBuffer->otMem.uiOT[3]);
 }

@@ -158,6 +158,7 @@ void *Ren_Ui_MenuBegin(void); // NULL = draw the original
 void Ren_Ui_MenuTitle(void *menu, const char *text);
 void Ren_Ui_MenuRow(void *menu, const char *text, int gameY, int gameH, int selected, int locked);
 void Ren_Ui_MenuBox(void *menu, int gx, int gy, int gw, int gh, int small);
+void Ren_Ui_NextPanelHighlight(int style);
 int Ren_Ui_Panel(int gx, int gy, int gw, int gh, u32 *ot);
 int Ren_Ui_Backdrop(u32 *ot);
 void Ren_Ui_StageBackdrop(void *otSlot);

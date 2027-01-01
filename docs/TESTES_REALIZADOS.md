@@ -1,5 +1,10 @@
 # Testes realizados
 
+## Entrega 10 (01/01)
+- `ctest --test-dir build`: **5/5 passaram** (`0.38s`) após upgrade PBR triplanar de `trackTile()`, correção de `glFrontFace` em portas espelhadas, destaque HD nos slots de save da Aventura e blindagem de `GL_TEXTURE0`.
+- Reconstrução estanque (zero frestas) executada nas **29 fases** (`lvl00`..`lvl29` exceto `lvl03`) com `esculpir.py` (ancoragem de bordas/T-junctions) e `hub_praia.py` enriquecido (82 props tropicais em `lvl26`).
+- Validação visual em jogo (1280×720 HD): *N. Sanity Beach* (`shots/entrega10/hub26_after.png`, `hub26_drive.png`) comparada ao antes (`shots/debug_bugs/hub26.png`), confirmando paredão esquerdo 100% fechado sem frestas, rocha PBR triplanar nítida sem esticamento de UV e estrada com micro-grão e sombra projetada.
+
 ## Entrega 9 (01/01)
 - `ctest --test-dir build`: **5/5 passaram** (`1.70s`) após adição do canal `uEmissive` em `ren_hd.c`, `ren_scene.c` e `ren_cage.c`.
 - Equivalência Classic × HD (`tools/run_equivalence.sh`): **5/5 cenários 100% idênticos quadro a quadro** (41.677 quadros: `race_full_crash` 5182, `race_full_crash_adversario` 5206, `cup_probe` 21500, `vs2p_duas_voltas` 3743, `timetrial_ghost` 6046; zero divergência).

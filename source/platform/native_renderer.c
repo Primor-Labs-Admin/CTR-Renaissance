@@ -1085,7 +1085,8 @@ global_variable const char *gpu_hd_env =
     "    c.rgb *= 1.0 + d * hdEnv.w * 0.75;\n"
     // light from the reconstructed surface orientation (faceted sun term + sky fill)
     "    vec3 P = vec3((gl_FragCoord.xy - hdFogRange.zw * 0.5) * v_depth / (hdFogRange.w * 1.18), v_depth);\n"
-    "    vec3 N = normalize(cross(dFdx(P), dFdy(P)));\n"
+    "    vec3 cr = cross(dFdx(P), dFdy(P)); float crl = length(cr);\n"
+    "    vec3 N = (crl > 1e-6) ? (cr / crl) : vec3(0.0, 0.0, -1.0);\n"
     "    if (N.z > 0.0) N = -N;\n"
     "    float sun = dot(N, normalize(vec3(-0.35, 0.80, -0.45)));\n"
     "    float wall = smoothstep(0.35, 0.75, 1.0 - abs(N.y));\n"
@@ -1829,11 +1830,6 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat)
 		Ren_Mid_Uniforms(s_hdActiveShader->midLoc);
 	}
 	NativeRenderer_SetPSXTextureSemiTransPass(0);
-
-	if (s_lastBoundTexture == texture)
-	{
-		return;
-	}
 
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture);

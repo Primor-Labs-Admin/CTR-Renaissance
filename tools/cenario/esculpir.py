@@ -70,23 +70,45 @@ def sculpt_mesh(verts, idx, cfg, strength=1.0):
     col = v['c'].astype(np.float32)
 
     # 1. Máscara de paredão/encosta (|n.y| < 0.58): apenas faces verticais/inclinadas são esculpidas
-    steep = np.clip((0.62 - np.abs(nrm[:, 1])) / 0.35, 0.0, 1.0)
-    # Quantiza posições em grade de 4 unidades para detectar vértices compartilhados entre blocos
-    q_all = np.round(pos / 4.0).astype(np.int64)
-    h_all = q_all[:, 0] * 73856093 ^ q_all[:, 1] * 19349663 ^ q_all[:, 2] * 83492791
-    _, inv = np.unique(h_all, return_inverse=True)
-    # Normal média por posição compartilhada: garante que quinas entre blocos se movam juntas (zero frestas!)
-    avg_n = np.zeros((inv.max() + 1, 3), dtype=np.float64)
+    steep = np.clip((0.58 - np.abs(nrm[:, 1])) / 0.35, 0.0, 1.0)
+    # Quantiza posições em grade de 2 unidades para agrupar vértices compartilhados entre blocos
+    q_all = np.round(pos / 2.0).astype(np.int64)
+    _, inv = np.unique(q_all, axis=0, return_inverse=True)
+    n_uniq = int(inv.max()) + 1
+
+    # Normal média por posição compartilhada: garante que quinas entre blocos se movam juntas
+    avg_n = np.zeros((n_uniq, 3), dtype=np.float64)
     np.add.at(avg_n, inv, nrm)
     ln = np.linalg.norm(avg_n, axis=1, keepdims=True)
     avg_n = np.where(ln > 1e-8, avg_n / np.maximum(ln, 1e-8), np.array([0.0, 1.0, 0.0]))
     shared_nrm = avg_n[inv]
-    # Ancorar qualquer posição que toque chão plano (evita frestas entre paredão e estrada!)
-    flat_pos = np.zeros(inv.max() + 1, dtype=bool)
-    np.logical_or.at(flat_pos, inv, nrm[:, 1] > 0.62)
-    steep[flat_pos[inv]] = 0.0
-    # Usa a inclinação da normal compartilhada para consistência total nos vértices de quina
-    steep = np.minimum(steep, np.clip((0.62 - np.abs(shared_nrm[:, 1])) / 0.35, 0.0, 1.0))
+
+    # Detectar arestas de borda aberta / T-junctions (arestas usadas por apenas 1 triângulo)
+    # Ancorar todos os vértices de borda garante 100% watertight sem frestas ou rasgos para o céu!
+    i0, i1, i2 = inv[idx[:, 0]], inv[idx[:, 1]], inv[idx[:, 2]]
+    e0 = np.stack([np.minimum(i0, i1), np.maximum(i0, i1)], axis=1)
+    e1 = np.stack([np.minimum(i1, i2), np.maximum(i1, i2)], axis=1)
+    e2 = np.stack([np.minimum(i2, i0), np.maximum(i2, i0)], axis=1)
+    edges = np.concatenate([e0, e1, e2], axis=0)
+    # Ignora arestas degeneradas (a == b)
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    anchored = np.zeros(n_uniq, dtype=bool)
+    if len(edges):
+        e_keys = edges[:, 0].astype(np.int64) * np.int64(n_uniq) + edges[:, 1].astype(np.int64)
+        u_edges, counts = np.unique(e_keys, return_counts=True)
+        open_e = u_edges[counts == 1]
+        if len(open_e):
+            anchored[open_e // n_uniq] = True
+            anchored[open_e % n_uniq] = True
+
+    # Ancorar qualquer posição que toque chão plano ou quina viva (evita frestas paredão-estrada e cantos)
+    np.logical_or.at(anchored, inv, nrm[:, 1] > 0.58)
+    dot_n = np.einsum('ij,ij->i', nrm, shared_nrm)
+    np.logical_or.at(anchored, inv, dot_n < 0.78)
+    steep[anchored[inv]] = 0.0
+
+    # Usa a inclinação da normal compartilhada para consistência total nos vértices internos
+    steep = np.minimum(steep, np.clip((0.58 - np.abs(shared_nrm[:, 1])) / 0.35, 0.0, 1.0))
     wall_mask = steep > 0.02
 
     sculpted = 0
